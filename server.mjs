@@ -15,6 +15,7 @@ import { executeApprovedDependencyRepair, executeApprovedSourceRepair } from "./
 import { readFeatureFlags } from "./feature-flags.mjs";
 import { analyzeJavaScriptFiles } from "./advanced-detection.mjs";
 import { validateFindingCollection } from "./normalized-finding.mjs";
+import { buildAttackPaths } from "./attack-path-explorer.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
@@ -1779,6 +1780,9 @@ async function runScan(job, payload, user) {
         errors: [...advancedDetection.errors, ...validated.errors.map(item => ({ type: "invalid-normalized-finding", ...item }))]
       };
     }
+    const attackPaths = FEATURE_FLAGS.attackPathExplorer
+      ? buildAttackPaths(advancedDetection.findings, { scanId: job.id })
+      : { paths: [], errors: [], truncated: false };
     const dependencies = parseDependencies(files);
     const dependencyDiagnostics = dependencies.diagnostics || [];
     let sandbox = { state: "not-requested", reason: "The optional Docker test check was not selected." };
@@ -1918,6 +1922,8 @@ async function runScan(job, payload, user) {
       sourceFindings: allSourceFindings,
       advancedFindings: advancedDetection.findings,
       advancedDetection: { enabled: FEATURE_FLAGS.advancedDetection, errors: advancedDetection.errors },
+      attackPaths: attackPaths.paths,
+      attackPathExplorer: { enabled: FEATURE_FLAGS.attackPathExplorer, errors: attackPaths.errors, truncated: attackPaths.truncated },
       cveMentions: scan.cveMentions,
       sandbox,
       audit,

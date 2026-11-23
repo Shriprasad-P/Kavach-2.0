@@ -25,3 +25,9 @@
 - Added normalized finding collection validation and server-side enforcement.
 - Unsafe paths, unsupported schemas, duplicate fingerprints, and invalid locations are rejected with explicit diagnostics.
 - Tests: 108 Node tests passed, 0 failed.
+
+### Phase 3 completed
+
+- Added the opt-in attack-path explorer from normalized advanced findings.
+- Added bounded output, unsafe-location rejection, trace/evidence retention, and non-confirming status labels.
+- Tests: 110 Node tests passed, 0 failed.

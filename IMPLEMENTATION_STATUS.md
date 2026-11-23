@@ -23,7 +23,7 @@ Implemented:
 | --- | --- |
 | 1. Hybrid advanced detection | IN_PROGRESS |
 | 2. Normalized finding contract | COMPLETED |
-| 3. Attack path explorer | NOT_STARTED |
+| 3. Attack path explorer | COMPLETED |
 | 4. AI fix agent | NOT_STARTED |
 | 5. Patch review interface | NOT_STARTED |
 | 6. Isolated patch verification | PARTIALLY_IMPLEMENTED |
@@ -47,5 +47,13 @@ Phase 2 checkpoint:
 - Rejects unsafe source/sink paths, unsupported schemas, duplicate fingerprints, and invalid locations.
 - Server validates opt-in advanced findings before returning or persisting scan results.
 - Full Node suite passed: 108 tests, 0 failures.
+
+Phase 3 checkpoint:
+
+- Added bounded attack-path exploration from validated AST findings.
+- Each path records source, sink, trace, evidence, scan ID, and explicit validation blockers.
+- Paths are labeled observed static flow; no runtime reachability or exploitability is claimed.
+- Unsafe locations are rejected and output is capped at 200 paths per scan.
+- Full Node suite passed: 110 tests, 0 failures.
 
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.
