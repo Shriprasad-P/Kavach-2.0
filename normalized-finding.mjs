@@ -37,3 +37,21 @@ export function normalizeFinding(input) {
     scan_id: input.scan_id || null
   };
 }
+
+export function validateFindingCollection(findings) {
+  const valid = [];
+  const errors = [];
+  const seen = new Set();
+  for (const finding of Array.isArray(findings) ? findings : []) {
+    try {
+      if (finding?.schema !== FINDING_SCHEMA_VERSION) throw new Error("Unsupported finding schema.");
+      if (seen.has(finding.fingerprint)) throw new Error("Duplicate finding fingerprint.");
+      const normalized = normalizeFinding(finding);
+      seen.add(normalized.fingerprint);
+      valid.push(normalized);
+    } catch (error) {
+      errors.push({ id: finding?.id || null, message: error.message || "Finding validation failed." });
+    }
+  }
+  return { findings: valid, errors };
+}

@@ -14,6 +14,7 @@ import { findingForRepair, repairJobId, runSelfHealingPython, sourceFindingForRe
 import { executeApprovedDependencyRepair, executeApprovedSourceRepair } from "./repair-sandbox.mjs";
 import { readFeatureFlags } from "./feature-flags.mjs";
 import { analyzeJavaScriptFiles } from "./advanced-detection.mjs";
+import { validateFindingCollection } from "./normalized-finding.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
@@ -1768,9 +1769,16 @@ async function runScan(job, payload, user) {
     const coverage = job.coverage || { filesRead: files.length, skipped: collected.skipped, totalBytes: collected.totalBytes, truncated: false };
     updateProgress(job, "source", 0, files.length, "Mapping source files and trust-boundary patterns…");
     const scan = sourceScan(files, (current, total) => updateProgress(job, "source", current, total, "Reviewing source patterns…"));
-    const advancedDetection = FEATURE_FLAGS.advancedDetection
+    let advancedDetection = FEATURE_FLAGS.advancedDetection
       ? analyzeJavaScriptFiles(files, { scanId: job.id, revision: collected.source.revision || "unknown" })
       : { findings: [], errors: [] };
+    if (FEATURE_FLAGS.advancedDetection) {
+      const validated = validateFindingCollection(advancedDetection.findings);
+      advancedDetection = {
+        findings: validated.findings,
+        errors: [...advancedDetection.errors, ...validated.errors.map(item => ({ type: "invalid-normalized-finding", ...item }))]
+      };
+    }
     const dependencies = parseDependencies(files);
     const dependencyDiagnostics = dependencies.diagnostics || [];
     let sandbox = { state: "not-requested", reason: "The optional Docker test check was not selected." };

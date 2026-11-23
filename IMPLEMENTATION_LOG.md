@@ -19,3 +19,9 @@
 - Added a held-out benchmark covering five vulnerable/patched pairs. Actual measured result: TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
 - Semgrep is not installed/configured in this environment, so no live Semgrep scan result is claimed.
 - Remaining work is documented in `IMPLEMENTATION_STATUS.md`.
+
+### Phase 2 completed
+
+- Added normalized finding collection validation and server-side enforcement.
+- Unsafe paths, unsupported schemas, duplicate fingerprints, and invalid locations are rejected with explicit diagnostics.
+- Tests: 108 Node tests passed, 0 failed.

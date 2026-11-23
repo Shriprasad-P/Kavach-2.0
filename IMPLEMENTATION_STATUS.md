@@ -22,7 +22,7 @@ Implemented:
 | Phase | Status |
 | --- | --- |
 | 1. Hybrid advanced detection | IN_PROGRESS |
-| 2. Normalized finding contract | NOT_STARTED |
+| 2. Normalized finding contract | COMPLETED |
 | 3. Attack path explorer | NOT_STARTED |
 | 4. AI fix agent | NOT_STARTED |
 | 5. Patch review interface | NOT_STARTED |
@@ -40,5 +40,12 @@ Phase 1 checkpoint:
 - Added a bounded optional Semgrep adapter. It is not invoked unless advanced detection is explicitly enabled, and it reports unavailable, timeout, output-limit, and malformed-output states without weakening legacy results.
 - Added a held-out local benchmark with five vulnerable/patched pairs across the supported categories. Measured result: TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
 - Remaining: connect optional Semgrep results to the advanced scan path, complete server-side snapshot/path validation, and add deliberate UI presentation without changing the legacy view when the flag is disabled.
+
+Phase 2 checkpoint:
+
+- Added collection validation for `kavach-finding/v1` records.
+- Rejects unsafe source/sink paths, unsupported schemas, duplicate fingerprints, and invalid locations.
+- Server validates opt-in advanced findings before returning or persisting scan results.
+- Full Node suite passed: 108 tests, 0 failures.
 
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.
