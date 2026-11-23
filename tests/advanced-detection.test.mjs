@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeJavaScriptFile, analyzeJavaScriptFiles } from "../advanced-detection.mjs";
+import { normalizeFinding } from "../normalized-finding.mjs";
 
 test("AST taint detector finds a request value reaching a SQL sink", () => {
   const result = analyzeJavaScriptFile("src/routes.js", "function run(req, db) { const id = req.query.id; return db.query(`select ${id}`); }");
@@ -28,4 +29,9 @@ test("multiple files are normalized and deduplicated", () => {
   ]);
   assert.equal(result.findings.length, 1);
   assert.equal(result.findings[0].schema, "kavach-finding/v1");
+});
+
+test("normalized findings reject absolute and traversal paths", () => {
+  assert.throws(() => normalizeFinding({ source_location: { path: "../secret.js", line: 1 }, sink_location: { path: "src/app.js", line: 2 } }));
+  assert.throws(() => normalizeFinding({ source_location: { path: "/tmp/app.js", line: 1 }, sink_location: { path: "src/app.js", line: 2 } }));
 });

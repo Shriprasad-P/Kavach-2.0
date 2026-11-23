@@ -6,11 +6,17 @@ export function findingFingerprint(parts) {
   return crypto.createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24);
 }
 
+export function isSafeFindingPath(value) {
+  if (typeof value !== "string" || !value || value.includes("\\") || value.startsWith("/") || /^[A-Za-z]:/.test(value)) return false;
+  const parts = value.split("/");
+  return parts.every(part => part && part !== "." && part !== "..");
+}
+
 export function normalizeFinding(input) {
   const source = input.source_location;
   const sink = input.sink_location;
-  if (!source?.path || !Number.isInteger(source.line) || source.line < 1) throw new Error("Finding source location is invalid.");
-  if (!sink?.path || !Number.isInteger(sink.line) || sink.line < 1) throw new Error("Finding sink location is invalid.");
+  if (!isSafeFindingPath(source?.path) || !Number.isInteger(source.line) || source.line < 1) throw new Error("Finding source location is invalid.");
+  if (!isSafeFindingPath(sink?.path) || !Number.isInteger(sink.line) || sink.line < 1) throw new Error("Finding sink location is invalid.");
   const fingerprint = input.fingerprint || findingFingerprint([input.rule_id, input.category, source.path, source.line, sink.path, sink.line]);
   return {
     schema: FINDING_SCHEMA_VERSION,
