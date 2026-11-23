@@ -8,5 +8,7 @@
 - `npm test`: 99 passed, 0 failed.
 - `npm run test:self-healing`: 15 passed, 0 failed.
 - `GET /api/config`: all three feature flags returned `false` by default.
+- Baseline CLI, SARIF, and Markdown evidence: documented in `BASELINE_COMPATIBILITY_REPORT.md`.
+- Provider unavailable behavior: Ollama HTTP 404 recorded as an incomplete run without a false success.
 
-The full baseline compatibility evidence is still being collected. No advanced detection, attack-path, or AI-fix capability is marked verified by this checkpoint.
+No advanced detection, attack-path, or AI-fix capability is marked verified by this checkpoint.

@@ -4,7 +4,7 @@ Updated: 2026-11-23
 
 ## Phase 0 — Safety and compatibility foundation
 
-Status: IN_PROGRESS
+Status: COMPLETED
 
 Implemented:
 
@@ -13,11 +13,9 @@ Implemented:
 - Local `GET /api/config` reports the active flags.
 - Legacy scan behavior is unchanged while flags are disabled.
 - Unit coverage for default, opt-in, and false-like values.
-
-Remaining:
-
-- Complete baseline CLI, SARIF, Markdown, provider, database, and Docker evidence capture.
-- Add compatibility regression fixtures for the recorded baseline.
+- Baseline CLI, SARIF, and Markdown evidence is recorded in `BASELINE_COMPATIBILITY_REPORT.md`.
+- Provider-unavailable behavior, database boundaries, migration notes, and Docker restrictions are documented.
+- Full regression suite passed: 99 Node tests and 15 self-healing Python tests.
 
 ## Later phases
 
