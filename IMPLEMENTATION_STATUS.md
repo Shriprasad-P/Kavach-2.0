@@ -21,7 +21,7 @@ Implemented:
 
 | Phase | Status |
 | --- | --- |
-| 1. Hybrid advanced detection | NOT_STARTED |
+| 1. Hybrid advanced detection | IN_PROGRESS |
 | 2. Normalized finding contract | NOT_STARTED |
 | 3. Attack path explorer | NOT_STARTED |
 | 4. AI fix agent | NOT_STARTED |
@@ -29,5 +29,14 @@ Implemented:
 | 6. Isolated patch verification | PARTIALLY_IMPLEMENTED |
 | 7. Integration and release | IN_PROGRESS |
 | 8. Google ADK | NOT_STARTED |
+
+Phase 1 checkpoint:
+
+- Implemented bounded Babel AST parsing for JavaScript and TypeScript.
+- Implemented intraprocedural taint propagation and sanitizer boundaries.
+- Implemented normalized `kavach-finding/v1` findings for SQL injection, XSS, command injection, SSRF, and path traversal sinks.
+- Parse failures are returned as errors and do not interrupt legacy scanning.
+- Added four AST and normalization tests; the full Node suite passes with 103 tests.
+- Remaining: optional Semgrep adapter, held-out vulnerable/patched benchmark, measured precision/recall/F1, and broader server/UI presentation.
 
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.
