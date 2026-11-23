@@ -9,6 +9,7 @@
 - Docker verification uses no network, read-only container roots, dropped capabilities, bounded CPU/memory/PIDs, and temporary writable storage.
 - Failed tests, failed rescans, timeouts, unavailable providers, malformed responses, and hash mismatches cannot produce `VERIFIED`.
 - Approval is recorded against the authenticated user and repair job.
+- ADK bridge requests are bound to the authenticated scan, finding and revision, reject unsafe paths and stale evidence inputs, require explicit cloud consent for cloud providers, and cannot write files or execute commands.
 - Reports preserve checks, errors, evidence locations, and final status.
 - Phase 4 verification covered provider-independent failures and a live local Ollama workflow. The live model supplied explanation only; deterministic validation selected the executable proposal.
 - Opt-in Semgrep runs against a temporary snapshot of validated files and the snapshot is deleted after the run. Semgrep output is path-normalized before entering the finding contract.

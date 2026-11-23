@@ -12,3 +12,4 @@
 - Multipass availability depends on the host installation; Docker remains the local fallback when Multipass is unavailable.
 - The pinned Docker image has no offline npm package cache, so isolated dependency installation cannot complete without the documented cache or approved dependency source.
 - The final authenticated browser scan did not complete within the verification window; browser repair approval and report export remain unverified.
+- The Google `google.adk` Python runtime is not installed in this checkout. The implemented bridge is an opt-in provider-adapter orchestration boundary with the same structured agent contract; live Google ADK runtime execution still requires an explicitly pinned ADK dependency and separate verification.

@@ -32,3 +32,4 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - `POSTGRES_PASSWORD=release-check docker compose config`, JavaScript syntax checks and `git diff --check` passed.
 - `testing/run-self-healing-passes.mjs` completed three configured passes. The pinned Docker dependency repair returned `FAILED` with `ENOTCACHED`; the original fixture hashes remained unchanged.
 - Multipass was not installed. Semgrep was not installed. The authenticated browser scan was started but remained in its model coverage phase at the last observation; browser repair approval and report export are not claimed.
+- ADK bridge tests: 4 passed. Feature-flag tests including `KAVACH_ADK_BRIDGE`: 3 passed. These are mock-provider tests; no live `google.adk` runtime test was claimed because the package is not installed.

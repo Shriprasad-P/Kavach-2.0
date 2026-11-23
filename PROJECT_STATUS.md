@@ -47,3 +47,10 @@ Phase 6 evidence:
 - Dependency-repair success is still blocked by the unavailable pinned Docker image/package cache.
 
 New features remain disabled by default.
+
+ADK bridge continuation:
+
+- Added an opt-in local ADK-compatible workflow boundary for detection analysis, validated attack paths and fix proposals.
+- The bridge carries the selected provider, model, finding, revision, evidence, trace and bounded file hashes; it never applies patches.
+- Cloud providers require explicit per-request consent and no provider fallback is performed.
+- `google.adk` is not installed in this environment, so live Google ADK runtime execution remains unverified.
