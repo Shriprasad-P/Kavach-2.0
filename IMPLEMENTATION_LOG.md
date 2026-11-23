@@ -37,3 +37,6 @@
 - Gated the optional AI repair explainer behind `KAVACH_AI_FIX_AGENT=false` by default.
 - Deterministic repair proposals, approval enforcement, isolated execution, and verification remain the only execution path.
 - Live AI model execution is not claimed.
+- Added structured proposal review evidence, deterministic proposal validation, and original-hash checks before isolated patching.
+- Full evidence run: 112 Node tests passed and 15 Python tests passed.
+- Blocker: no configured AI provider is available to verify live enabled, timeout, and malformed-response behavior.

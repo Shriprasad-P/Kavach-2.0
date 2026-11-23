@@ -2063,12 +2063,22 @@ async function prepareRepairJob(user, runId, payload) {
     catch (error) { aiError = cleanText(error.message || "The optional repair explanation could not be generated."); }
     proposalResult = await runSelfHealingPython("proposal", { finding, ai, source_files: sourceFiles });
   }
-  const eligible = eligibility.eligible === true && proposalResult.status === "PROPOSAL_READY";
+  let proposalValidation = null;
+  if (proposalResult.proposal) {
+    proposalValidation = dependencyFinding
+      ? await runSelfHealingPython("validate_proposal", { finding, proposal: proposalResult.proposal, source_files: sourceFiles })
+      : await runSelfHealingPython("patch_quality", { finding, proposal: proposalResult.proposal, source_files: sourceFiles });
+    const valid = dependencyFinding ? proposalValidation.valid === true : proposalValidation.status === "passed";
+    if (!valid) {
+      proposalResult = { ...proposalResult, status: "NOT_ELIGIBLE", proposal: null, reasons: dependencyFinding ? proposalValidation.errors : (proposalValidation.checks || []).filter(item => item.status !== "passed").map(item => item.actual_result) };
+    }
+  }
+  const eligible = eligibility.eligible === true && proposalResult.status === "PROPOSAL_READY" && (!proposalValidation || (dependencyFinding ? proposalValidation.valid === true : proposalValidation.status === "passed"));
   const status = eligible ? "AWAITING_APPROVAL" : "NOT_ELIGIBLE";
   if (proposalResult.proposal) proposalResult.proposal.ai = { ...ai, error: aiError };
   const history = await listRepairKnowledge(user.uid, finding).catch(() => []);
   if (proposalResult.proposal) proposalResult.proposal.history = history;
-  const job = { id: repairJobId(), scanRunId: runId, findingId: finding.findingId, repositoryName: result.source?.label || "Project review", status, finding, eligibility, proposal: proposalResult.proposal, source: result.source || {}, riskClass: proposalResult.proposal?.risk_class || eligibility.risk_class || "BLOCKED", history };
+  const job = { id: repairJobId(), scanRunId: runId, findingId: finding.findingId, repositoryName: result.source?.label || "Project review", status, finding, eligibility, proposal: proposalResult.proposal, proposalValidation, source: result.source || {}, riskClass: proposalResult.proposal?.risk_class || eligibility.risk_class || "BLOCKED", history };
   const created = await createRepairJob(user.uid, job);
   if (created.duplicate) {
     const existing = await getRepairJob(user.uid, created.id);

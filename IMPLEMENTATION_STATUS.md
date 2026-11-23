@@ -15,7 +15,7 @@ Implemented:
 - Unit coverage for default, opt-in, and false-like values.
 - Baseline CLI, SARIF, and Markdown evidence is recorded in `BASELINE_COMPATIBILITY_REPORT.md`.
 - Provider-unavailable behavior, database boundaries, migration notes, and Docker restrictions are documented.
-- Full regression suite passed: 106 Node tests and 15 self-healing Python tests.
+- Full regression suite passed: 112 Node tests and 15 self-healing Python tests.
 
 ## Later phases
 
@@ -62,6 +62,9 @@ Phase 4 checkpoint:
 - The optional AI repair explainer is now controlled by `KAVACH_AI_FIX_AGENT` and is disabled by default.
 - When disabled, proposals explicitly state that they use deterministic eligibility evidence.
 - No AI-generated patch is executed automatically; approval and isolated verification remain mandatory.
-- Full Node suite remains green; live model execution is not claimed.
+- Proposal records now include finding ID, target paths, expected original hashes, unified diff where available, proposed tests, unresolved assumptions, and compatibility risks.
+- The server validates proposals before approval, and the isolated executor rejects changed original hashes before patching.
+- Full Node suite passes with 112 tests; live model execution is not claimed.
+- Phase 4 remains IN_PROGRESS because no AI provider is configured for live enabled, timeout, and malformed-response verification.
 
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.

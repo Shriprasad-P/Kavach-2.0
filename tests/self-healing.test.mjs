@@ -43,3 +43,16 @@ test("Python engine refuses an unconfirmed source lead", async () => {
   assert.equal(eligibility.eligible, false);
   assert.match(eligibility.reasons.join(" "), /not confirmed/i);
 });
+
+test("dependency proposal includes review evidence and validates deterministically", async () => {
+  const finding = findingForRepair(resultFor(), "CVE-2026-1234");
+  const sourceFiles = [{ path: "package.json", content: '{"dependencies":{"example-package":"1.0.0"}}' }];
+  const proposal = await runSelfHealingPython("proposal", { finding, source_files: sourceFiles });
+  assert.equal(proposal.proposal.finding_id, "CVE-2026-1234");
+  assert.deepEqual(proposal.proposal.target_file_paths, ["package-lock.json", "package.json"]);
+  assert.equal(typeof proposal.proposal.expected_original_hashes["package.json"], "string");
+  assert.match(proposal.proposal.unified_diff, /example-package/);
+  assert.ok(proposal.proposal.proposed_tests.length > 0);
+  const validation = await runSelfHealingPython("validate_proposal", { finding, proposal: proposal.proposal, source_files: sourceFiles });
+  assert.equal(validation.valid, true);
+});

@@ -1,0 +1,14 @@
+# Kavach 2.0 security controls
+
+- New detection, attack-path, and AI features are disabled by default.
+- Model input is limited to selected repository evidence; repository text is treated as untrusted data.
+- The model cannot choose a dependency version, bypass eligibility, approve a repair, or execute commands.
+- Proposals are validated deterministically before approval and again before isolated verification.
+- Repair work uses a temporary workspace, never the original repository branch.
+- Original file hashes are recorded in proposals and checked after staging.
+- Docker verification uses no network, read-only container roots, dropped capabilities, bounded CPU/memory/PIDs, and temporary writable storage.
+- Failed tests, failed rescans, timeouts, unavailable providers, malformed responses, and hash mismatches cannot produce `VERIFIED`.
+- Approval is recorded against the authenticated user and repair job.
+- Reports preserve checks, errors, evidence locations, and final status.
+
+This document describes source-level controls. It is not a claim that the platform has passed a deployment-level penetration test or that all static findings are exploitable.

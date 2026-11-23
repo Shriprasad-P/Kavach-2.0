@@ -21,6 +21,19 @@ function safeRelative(value) {
   return rel;
 }
 
+async function verifyOriginalHashes(root, proposal) {
+  const hashes = proposal?.expected_original_hashes;
+  if (!hashes || typeof hashes !== "object" || Array.isArray(hashes)) throw new Error("The repair proposal is missing expected original file hashes.");
+  for (const [rel, expected] of Object.entries(hashes)) {
+    const safe = safeRelative(rel);
+    if (!safe || typeof expected !== "string" || !/^[a-f0-9]{64}$/i.test(expected)) throw new Error("The repair proposal contains an invalid original file hash record.");
+    const content = await fs.readFile(path.join(root, ...safe.split("/")));
+    const actual = crypto.createHash("sha256").update(content).digest("hex");
+    if (actual !== expected) throw new Error(`The isolated snapshot does not match the expected original hash for ${safe}.`);
+  }
+  return Object.keys(hashes).length;
+}
+
 function run(command, args, { cwd, timeoutMs = MAX_SECONDS * 1000 } = {}) {
   return new Promise(resolve => {
     const child = spawn(command, args, { cwd, env: env(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
@@ -171,6 +184,7 @@ export async function executeApprovedSourceRepair({ files, proposal, rescan = as
   try {
     if (proposal?.risk_class === "BLOCKED" || proposal?.handler !== "javascript-command-injection") throw new Error("The source repair proposal is blocked or unsupported.");
     const staged = await stageFiles(root, files);
+    await verifyOriginalHashes(root, proposal);
     const change = await applySourcePatch(root, proposal);
     checks.push({ name: "isolated-workspace", status: "passed", mandatory: true, actualResult: `${staged.paths.length} files copied`, evidenceLocation: "repair-attempt.checks[isolated-workspace]", detail: `${staged.paths.length} files copied into a disposable workspace.` });
     checks.push({ name: "source-patch-structure", status: "passed", mandatory: true, actualResult: `patched ${change.path}`, evidenceLocation: "repair-attempt.patch", detail: `The exact source replacement was applied to ${change.path}.` });
@@ -203,6 +217,7 @@ export async function executeApprovedDependencyRepair({ files, proposal, rescan 
     if (!proposal || proposal.risk_class === "BLOCKED") throw new Error("Blocked repair proposals cannot be executed.");
     if (!["LOW RISK", "MEDIUM RISK", "HIGH RISK"].includes(proposal.risk_class)) throw new Error("The repair proposal has no valid risk classification.");
     const staged = await stageFiles(root, files);
+    await verifyOriginalHashes(root, proposal);
     const original = await fs.readFile(path.join(root, "package.json"), "utf8");
     await fs.mkdir(path.join(root, ".baseline"), { mode: 0o700 });
     await fs.writeFile(path.join(root, ".baseline", "package.json"), original, "utf8");

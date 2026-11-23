@@ -61,3 +61,17 @@ test("source repair does not claim success when isolated tests fail", async () =
   assert.equal(result.status, "FAILED");
   assert.notEqual(result.status, "VERIFIED");
 });
+
+test("source repair rejects a snapshot whose original hash changed", async () => {
+  const proposal = (await runSelfHealingPython("source_proposal", {
+    finding,
+    source_files: [{ path: "src/runner.js", content: "exec(userInput);\n" }]
+  })).proposal;
+  await assert.rejects(() => executeApprovedSourceRepair({
+    proposal,
+    files: [
+      { path: "package.json", content: '{"name":"hash-fixture","private":true}\n' },
+      { path: "src/runner.js", content: "exec(otherInput);\n" }
+    ]
+  }), /original hash/i);
+});

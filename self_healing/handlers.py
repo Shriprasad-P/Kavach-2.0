@@ -9,6 +9,7 @@ does not silently execute or modify a repository.
 from __future__ import annotations
 
 import re
+import hashlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -68,11 +69,18 @@ def evaluate_source_finding(finding: dict[str, Any], source_files: list[dict[str
     if "child_process" in old_text and re.search(r"\bexec\s*\(", new_text):
         reasons.append("The replacement still uses a shell-interpreting exec call.")
     risk = "BLOCKED" if reasons else "MEDIUM RISK"
+    source_hash = hashlib.sha256(source["content"].encode("utf-8")).hexdigest() if source is not None else ""
     proposal = None if reasons else {
+        "finding_id": _text(finding.get("id") or finding.get("fingerprint"), 240),
         "handler": "javascript-command-injection",
         "category": "command-injection",
         "language": language,
         "file": path,
+        "target_file_paths": [path],
+        "expected_original_hashes": {path: source_hash},
+        "unified_diff": "",
+        "proposed_tests": ["syntax or project tests", "security rescan"],
+        "unresolved_assumptions": ["The isolated snapshot must match the recorded original file hash before applying the proposal."],
         "risk_class": risk,
         "old_text": old_text,
         "new_text": new_text,

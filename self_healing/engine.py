@@ -9,6 +9,8 @@ structured proposal for the Node repair sandbox to apply after approval.
 from __future__ import annotations
 
 import json
+import hashlib
+import difflib
 import re
 import sys
 from dataclasses import dataclass
@@ -77,6 +79,40 @@ def _declared_spec(finding: dict[str, Any], source_files: list[dict[str, Any]] |
         if isinstance(value, dict) and package in value:
             return _text(value[package], 120)
     return ""
+
+
+def _source_hashes(source_files: list[dict[str, Any]] | None, paths: list[str]) -> dict[str, str]:
+    if not isinstance(source_files, list):
+        return {}
+    wanted = set(paths)
+    return {
+        str(item.get("path")): hashlib.sha256(str(item.get("content")).encode("utf-8")).hexdigest()
+        for item in source_files
+        if item.get("path") in wanted and isinstance(item.get("content"), str)
+    }
+
+
+def _dependency_diff(source_files: list[dict[str, Any]] | None, package: str, current: str, fixed: str) -> str:
+    if not isinstance(source_files, list):
+        return ""
+    package_file = next((item for item in source_files if item.get("path") == "package.json" and isinstance(item.get("content"), str)), None)
+    if not package_file:
+        return ""
+    try:
+        document = json.loads(package_file["content"])
+    except (TypeError, json.JSONDecodeError):
+        return ""
+    changed = False
+    for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+        values = document.get(section)
+        if isinstance(values, dict) and package in values and str(values[package]) == current:
+            values[package] = fixed
+            changed = True
+    if not changed:
+        return ""
+    before = package_file["content"].splitlines(keepends=True)
+    after = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").splitlines(keepends=True)
+    return "".join(difflib.unified_diff(before, after, fromfile="a/package.json", tofile="b/package.json"))[:12000]
 
 
 def _risk_class(current: Version | None, fixed: Version | None, reasons: list[str]) -> str:
@@ -175,6 +211,7 @@ def create_proposal(finding: dict[str, Any], ai: dict[str, Any] | None = None, s
     fixed = decision["fixed_version"]
     manifests = decision["manifests"]
     proposal = {
+        "finding_id": _text(finding.get("id") or finding.get("fingerprint"), 240),
         "handler": decision["handler"],
         "package": package,
         "from_version": current,
@@ -183,6 +220,11 @@ def create_proposal(finding: dict[str, Any], ai: dict[str, Any] | None = None, s
         "max_attempts": 3,
         "timeout_seconds": 120,
         "affected_files": manifests,
+        "target_file_paths": manifests,
+        "expected_original_hashes": _source_hashes(source_files, manifests),
+        "unified_diff": _dependency_diff(source_files, package, current, fixed),
+        "proposed_tests": ["npm install --package-lock-only --ignore-scripts", "npm ci --ignore-scripts", "npm test", "OSV vulnerability rescan"],
+        "unresolved_assumptions": ["The isolated snapshot must match the recorded original file hashes before applying the proposal."],
         "changes": [{
             "operation": "upgrade_dependency",
             "package": package,
@@ -236,6 +278,16 @@ def validate_proposal(finding: dict[str, Any], proposal: dict[str, Any], source_
             errors.append("The proposal source version does not match the finding.")
         if proposal.get("to_version") != decision["fixed_version"]:
             errors.append("The proposal target version does not match verified OSV evidence.")
+        if proposal.get("finding_id") != decision["evidence"]["finding_id"]:
+            errors.append("The proposal finding ID does not match the validated finding.")
+        if proposal.get("target_file_paths") != decision["manifests"]:
+            errors.append("The proposal target files do not match the validated manifests.")
+        if not isinstance(proposal.get("expected_original_hashes"), dict):
+            errors.append("The proposal must include expected original file hashes.")
+        if not isinstance(proposal.get("unified_diff"), str):
+            errors.append("The proposal must include a unified diff string.")
+        if not isinstance(proposal.get("proposed_tests"), list) or not proposal.get("proposed_tests"):
+            errors.append("The proposal must include proposed verification tests.")
         changes = proposal.get("changes")
         if not isinstance(changes, list) or len(changes) != 1:
             errors.append("The proposal must contain exactly one dependency change.")

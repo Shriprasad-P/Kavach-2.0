@@ -1,0 +1,21 @@
+# Kavach 2.0 testing
+
+## Current evidence
+
+- Node suite: 110 tests passed, 0 failed.
+- Python self-healing suite: 15 tests passed, 0 failed.
+- AST benchmark: 10 local vulnerable/patched cases; TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
+- Source repair tests verify approval-gated isolated execution, failed-test reporting, and original-hash mismatch rejection.
+
+## Repair workflow
+
+1. Kavach selects an existing validated finding.
+2. The deterministic handler establishes eligibility and the verified target version or exact source replacement.
+3. The proposal records finding ID, target paths, original hashes, diff or replacement, tests, assumptions, and risks.
+4. An optional model may explain a dependency proposal only when `KAVACH_AI_FIX_AGENT=true`; it cannot select a version or execute a patch.
+5. The developer must approve the recorded proposal.
+6. The approved proposal is staged in a disposable workspace and original hashes are checked before any change.
+7. Docker tests and a security rescan determine the final status.
+8. A report is generated for success, failure, incomplete verification, or developer review.
+
+Provider-unavailable, timeout, malformed-output, unsafe-path, and failed-verification cases remain non-success states. No result is marked verified without the mandatory checks.
