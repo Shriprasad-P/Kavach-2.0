@@ -2055,10 +2055,10 @@ async function prepareRepairJob(user, runId, payload) {
   const eligibility = dependencyFinding
     ? await runSelfHealingPython("eligibility", { finding, source_files: sourceFiles })
     : await runSelfHealingPython("source_proposal", { finding, source_files: sourceFiles });
-  let ai = { state: "not-selected", explanation: "No model explanation was requested; this proposal is based on verified OSV evidence.", compatibility_risks: [] };
+  let ai = { state: FEATURE_FLAGS.aiFixAgent ? "not-selected" : "disabled", explanation: FEATURE_FLAGS.aiFixAgent ? "No model explanation was requested; this proposal is based on verified OSV evidence." : "The optional AI fix agent is disabled by feature flag; this proposal uses deterministic eligibility evidence.", compatibility_risks: [] };
   let aiError = "";
   let proposalResult = dependencyFinding ? await runSelfHealingPython("proposal", { finding, source_files: sourceFiles }) : eligibility;
-  if (dependencyFinding && eligibility.eligible === true && proposalResult.proposal) {
+  if (FEATURE_FLAGS.aiFixAgent && dependencyFinding && eligibility.eligible === true && proposalResult.proposal) {
     try { ai = await askRepairExplainer(payload, finding, proposalResult.proposal); }
     catch (error) { aiError = cleanText(error.message || "The optional repair explanation could not be generated."); }
     proposalResult = await runSelfHealingPython("proposal", { finding, ai, source_files: sourceFiles });

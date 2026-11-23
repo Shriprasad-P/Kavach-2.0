@@ -31,3 +31,9 @@
 - Added the opt-in attack-path explorer from normalized advanced findings.
 - Added bounded output, unsafe-location rejection, trace/evidence retention, and non-confirming status labels.
 - Tests: 110 Node tests passed, 0 failed.
+
+### Phase 4 in progress
+
+- Gated the optional AI repair explainer behind `KAVACH_AI_FIX_AGENT=false` by default.
+- Deterministic repair proposals, approval enforcement, isolated execution, and verification remain the only execution path.
+- Live AI model execution is not claimed.

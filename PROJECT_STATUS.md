@@ -1,6 +1,6 @@
 # Kavach 2.0 project status
 
-Current checkpoint: Phase 3 — Attack path explorer, `COMPLETED`.
+Current checkpoint: Phase 4 — AI fix agent, `IN_PROGRESS`.
 
 Last verified checkpoint: `5aee956` completed Phase 0.
 
@@ -8,7 +8,7 @@ Current safe continuation:
 
 1. Connect the tested optional Semgrep adapter to the opt-in advanced scan path.
 2. Add deliberate UI presentation for advanced findings without changing the legacy view when disabled.
-3. Begin Phase 4: the AI fix agent, behind its feature flag and approval boundary.
+3. Complete the AI fix agent's structured proposal/review contract and tests without enabling automatic execution.
 
 Phase 1 evidence so far:
 

@@ -24,7 +24,7 @@ Implemented:
 | 1. Hybrid advanced detection | IN_PROGRESS |
 | 2. Normalized finding contract | COMPLETED |
 | 3. Attack path explorer | COMPLETED |
-| 4. AI fix agent | NOT_STARTED |
+| 4. AI fix agent | IN_PROGRESS |
 | 5. Patch review interface | NOT_STARTED |
 | 6. Isolated patch verification | PARTIALLY_IMPLEMENTED |
 | 7. Integration and release | IN_PROGRESS |
@@ -55,5 +55,13 @@ Phase 3 checkpoint:
 - Paths are labeled observed static flow; no runtime reachability or exploitability is claimed.
 - Unsafe locations are rejected and output is capped at 200 paths per scan.
 - Full Node suite passed: 110 tests, 0 failures.
+
+Phase 4 checkpoint:
+
+- Existing repair proposal generation remains deterministic and approval-gated.
+- The optional AI repair explainer is now controlled by `KAVACH_AI_FIX_AGENT` and is disabled by default.
+- When disabled, proposals explicitly state that they use deterministic eligibility evidence.
+- No AI-generated patch is executed automatically; approval and isolated verification remain mandatory.
+- Full Node suite remains green; live model execution is not claimed.
 
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.
