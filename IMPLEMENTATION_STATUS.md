@@ -15,7 +15,7 @@ Implemented:
 - Unit coverage for default, opt-in, and false-like values.
 - Baseline CLI, SARIF, and Markdown evidence is recorded in `BASELINE_COMPATIBILITY_REPORT.md`.
 - Provider-unavailable behavior, database boundaries, migration notes, and Docker restrictions are documented.
-- Full regression suite passed: 112 Node tests and 15 self-healing Python tests.
+- Full regression suite passed: 116 Node tests and 15 self-healing Python tests.
 
 ## Later phases
 
@@ -24,7 +24,7 @@ Implemented:
 | 1. Hybrid advanced detection | IN_PROGRESS |
 | 2. Normalized finding contract | COMPLETED |
 | 3. Attack path explorer | COMPLETED |
-| 4. AI fix agent | IN_PROGRESS |
+| 4. AI fix agent | COMPLETED |
 | 5. Integration and release | IN_PROGRESS |
 | 6. Isolated patch verification | PARTIALLY_IMPLEMENTED |
 | 7. Integration and release | IN_PROGRESS |
@@ -64,8 +64,11 @@ Phase 4 checkpoint:
 - No AI-generated patch is executed automatically; approval and isolated verification remain mandatory.
 - Proposal records now include finding ID, target paths, expected original hashes, unified diff where available, proposed tests, unresolved assumptions, and compatibility risks.
 - The server validates proposals before approval, and the isolated executor rejects changed original hashes before patching.
-- Full Node suite passes with 112 tests; live model execution is not claimed.
-- Phase 4 remains IN_PROGRESS because no AI provider is configured for live enabled, timeout, and malformed-response verification.
+- Full Node suite passes with 116 tests; Python self-healing suite passes with 15 tests.
+- Phase 4 final verification completed with local Ollama `qwen2.5:3b` and a harmless synthetic fixture.
+- Mock-provider tests cover unavailable provider, timeout, malformed JSON, missing fields, oversized responses, invalid risks, and provider errors.
+- Live-provider evidence: structured explanation completed, deterministic proposal validation passed, approval was required, isolated Docker verification returned `VERIFIED`, and the original source remained unchanged.
+- Gemini CLI was not installed and Codex CLI was not invoked; no external provider or secret was introduced.
 
 Phase 6 checkpoint:
 

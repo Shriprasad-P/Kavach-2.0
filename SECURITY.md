@@ -10,5 +10,6 @@
 - Failed tests, failed rescans, timeouts, unavailable providers, malformed responses, and hash mismatches cannot produce `VERIFIED`.
 - Approval is recorded against the authenticated user and repair job.
 - Reports preserve checks, errors, evidence locations, and final status.
+- Phase 4 verification covered provider-independent failures and a live local Ollama workflow. The live model supplied explanation only; deterministic validation selected the executable proposal.
 
 This document describes source-level controls. It is not a claim that the platform has passed a deployment-level penetration test or that all static findings are exploitable.

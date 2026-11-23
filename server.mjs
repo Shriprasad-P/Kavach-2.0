@@ -16,6 +16,7 @@ import { readFeatureFlags } from "./feature-flags.mjs";
 import { analyzeJavaScriptFiles } from "./advanced-detection.mjs";
 import { validateFindingCollection } from "./normalized-finding.mjs";
 import { buildAttackPaths } from "./attack-path-explorer.mjs";
+import { parseRepairResponse } from "./repair-agent.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
@@ -185,9 +186,7 @@ function cleanText(text, maxLength = 1200) {
 }
 
 function parseModelJson(raw) {
-  const text = String(raw || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const value = JSON.parse(text);
-  if (!value || typeof value !== "object" || typeof value.explanation !== "string" || !Array.isArray(value.compatibility_risks)) throw new Error("The repair explanation did not match its structured output contract.");
+  const value = parseRepairResponse(raw);
   return { explanation: cleanText(value.explanation, 1200), compatibility_risks: value.compatibility_risks.map(item => cleanText(item, 320)).filter(Boolean).slice(0, 8) };
 }
 
@@ -208,6 +207,8 @@ async function askRepairExplainer(payload, finding, proposal) {
     : await askCliModel(provider, model, prompt, REPAIR_SYSTEM, { jsonSchema: REPAIR_EXPLANATION_SCHEMA });
   return { state: "completed", ...parseModelJson(raw) };
 }
+
+export { askRepairExplainer, parseModelJson };
 
 function validateUploadedFiles(input, preSkipped = {}, subpaths = []) {
   if (!Array.isArray(input) || input.length === 0) throw new Error("Choose a project folder with readable files first.");

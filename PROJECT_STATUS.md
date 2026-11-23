@@ -1,6 +1,6 @@
 # Kavach 2.0 project status
 
-Current checkpoint: Phase 4 — AI fix agent, `IN_PROGRESS`.
+Current checkpoint: Phase 4 — AI fix agent, `COMPLETED`.
 
 Last verified checkpoint: `5aee956` completed Phase 0.
 
@@ -12,7 +12,7 @@ Current safe continuation:
 
 Phase 1 evidence so far:
 
-- Node suite: 112 passed, 0 failed.
+- Node suite: 116 passed, 0 failed.
 - Self-healing Python suite: 15 passed, 0 failed at the Phase 0 baseline.
 - Held-out AST benchmark: 10 cases, TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
 - Semgrep live execution: not claimed; the adapter is tested, but Semgrep is not installed/configured in this environment.
@@ -22,8 +22,8 @@ Phase 4 evidence:
 - Structured repair proposal metadata and deterministic validation are implemented.
 - Original file hashes are checked in the isolated workspace before patching.
 - Rejection, failed-test, and changed-snapshot cases are covered by tests.
-- Phase 4 is not complete: no AI provider is configured for live enabled/provider-timeout/malformed-response verification.
-- Phase 5 will begin only after that provider-level evidence is available.
+- Phase 4 is complete: mock-provider failure handling and a live local Ollama workflow were verified.
+- Phase 5 was not advanced in this verification.
 
 Phase 5 evidence:
 

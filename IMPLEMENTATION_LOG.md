@@ -36,10 +36,18 @@
 
 - Gated the optional AI repair explainer behind `KAVACH_AI_FIX_AGENT=false` by default.
 - Deterministic repair proposals, approval enforcement, isolated execution, and verification remain the only execution path.
-- Live AI model execution is not claimed.
+- Live AI model execution was not claimed at the earlier checkpoint; final verification is recorded below.
 - Added structured proposal review evidence, deterministic proposal validation, and original-hash checks before isolated patching.
 - Full evidence run: 112 Node tests passed and 15 Python tests passed.
-- Blocker: no configured AI provider is available to verify live enabled, timeout, and malformed-response behavior.
+- Earlier blocker: no configured AI provider was available at the initial Phase 4 checkpoint.
+
+### Phase 4 completed
+
+- Added bounded mock-provider handling for unavailable, timeout, malformed JSON, missing fields, oversized output, invalid risks, and provider errors.
+- Verified a live local Ollama workflow with `qwen2.5:3b` and a harmless synthetic fixture.
+- Live result: structured explanation completed, deterministic proposal validation passed, approval required, isolated Docker verification `VERIFIED`, original source unchanged.
+- Full suites: 116 Node tests passed and 15 Python tests passed.
+- Phase 5 was not advanced.
 
 ### Phase 5 in progress
 

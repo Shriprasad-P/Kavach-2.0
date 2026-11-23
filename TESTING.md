@@ -2,10 +2,12 @@
 
 ## Current evidence
 
-- Node suite: 110 tests passed, 0 failed.
+- Node suite: 116 tests passed, 0 failed.
 - Python self-healing suite: 15 tests passed, 0 failed.
 - AST benchmark: 10 local vulnerable/patched cases; TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
 - Source repair tests verify approval-gated isolated execution, failed-test reporting, and original-hash mismatch rejection.
+- Mock-provider tests verify unavailable provider, timeout, malformed JSON, missing fields, oversized response, invalid risk, and provider-error handling.
+- Live local-provider test used Ollama `qwen2.5:3b` with a harmless synthetic fixture; structured response, deterministic proposal validation, approval requirement, isolated verification, and original-source preservation all passed.
 
 ## Repair workflow
 
@@ -19,3 +21,5 @@
 8. A report is generated for success, failure, incomplete verification, or developer review.
 
 Provider-unavailable, timeout, malformed-output, unsafe-path, and failed-verification cases remain non-success states. No result is marked verified without the mandatory checks.
+
+Gemini CLI was not installed and Codex CLI was not invoked. No external provider test was performed.

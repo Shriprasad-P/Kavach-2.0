@@ -56,3 +56,7 @@ test("dependency proposal includes review evidence and validates deterministical
   const validation = await runSelfHealingPython("validate_proposal", { finding, proposal: proposal.proposal, source_files: sourceFiles });
   assert.equal(validation.valid, true);
 });
+
+test("invalid finding IDs do not become repair inputs", () => {
+  assert.equal(findingForRepair(resultFor(), "not-a-real-finding"), null);
+});
