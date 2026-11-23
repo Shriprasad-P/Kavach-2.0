@@ -25,3 +25,10 @@
 Provider-unavailable, timeout, malformed-output, unsafe-path, and failed-verification cases remain non-success states. No result is marked verified without the mandatory checks.
 
 Gemini CLI was not installed and Codex CLI was not invoked. No external provider test was performed.
+
+## Phase 5 final host verification
+
+- `npm run benchmark:deterministic` completed against 25 vulnerable/patched pairs; deterministic baseline: 82.4% precision, 56.0% recall, F1 0.667.
+- `POSTGRES_PASSWORD=release-check docker compose config`, JavaScript syntax checks and `git diff --check` passed.
+- `testing/run-self-healing-passes.mjs` completed three configured passes. The pinned Docker dependency repair returned `FAILED` with `ENOTCACHED`; the original fixture hashes remained unchanged.
+- Multipass was not installed. Semgrep was not installed. The authenticated browser scan was started but remained in its model coverage phase at the last observation; browser repair approval and report export are not claimed.

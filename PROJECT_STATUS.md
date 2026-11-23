@@ -28,7 +28,7 @@ Phase 5 evidence:
 
 - Release checks and compatibility documentation are implemented in `PHASE_5_RELEASE_REPORT.md`.
 - Docker Compose config, deterministic benchmark, CLI compatibility, regression suites, and repeated-pass evidence were verified.
-- Phase 5 remains IN_PROGRESS because Multipass, a configured AI provider, an authenticated browser journey, and a fully cached Docker repair environment are unavailable in this host environment.
+- Phase 5 remains IN_PROGRESS because Multipass is unavailable, the live Semgrep executable is unavailable, the authenticated browser scan was still running at the last observation, and the pinned Docker image lacks the offline npm cache required for a successful dependency repair. These limitations prevent a release decision of production-ready; they do not invalidate the verified deterministic and failure-handling paths.
 
 Phase 5 integration update:
 
@@ -36,6 +36,8 @@ Phase 5 integration update:
 - Advanced normalized findings and attack paths are shown in the existing report UI and exported additively to SARIF and Markdown.
 - Legacy scan compatibility was verified with all new flags disabled; opt-in AST and attack-path output was verified in a subprocess.
 - Semgrep-enabled execution returned the actual `unavailable` state without interrupting AST scanning because Semgrep is not installed.
+
+- Final Docker fixture run: `testing/results/2026-11-23T10-29-59-715Z/`; the vulnerable dependency pass returned `FAILED` at `ENOTCACHED`, and the original fixture hashes remained unchanged.
 
 Phase 6 evidence:
 

@@ -10,3 +10,5 @@
 - The advanced findings and attack-path UI is report-based; a separate interactive graph view is not implemented.
 - Existing static evidence does not prove runtime exploitability.
 - Multipass availability depends on the host installation; Docker remains the local fallback when Multipass is unavailable.
+- The pinned Docker image has no offline npm package cache, so isolated dependency installation cannot complete without the documented cache or approved dependency source.
+- The final authenticated browser scan did not complete within the verification window; browser repair approval and report export remain unverified.
