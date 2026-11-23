@@ -39,3 +39,10 @@ test("SARIF writer uses stable rules, source-relative locations, and can omit un
   assert.equal(confirmedOnly.runs[0].results.length, 1);
   assert.equal(confirmedOnly.runs[0].results[0].level, "error");
 });
+
+test("SARIF export includes normalized advanced findings additively", () => {
+  const result = { sourceFindings: [], advancedFindings: [{ schema: "kavach-finding/v1", rule_id: "ast-sql-injection", category: "sql-injection", status: "needs_validation", fingerprint: "advanced-1", sink_location: { path: "src/app.js", line: 4 }, evidence: [{ message: "AST flow" }], blockers: ["Needs validation"] }] };
+  const sarif = buildSarif(result);
+  assert.equal(sarif.runs[0].results.length, 1);
+  assert.equal(sarif.runs[0].results[0].partialFingerprints["kavach/v1"], "advanced-1");
+});

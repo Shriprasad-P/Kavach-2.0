@@ -79,6 +79,25 @@ export function buildSarif(result, options = {}) {
         }
       });
     }
+
+    for (const finding of result?.advancedFindings || []) {
+      const ruleId = safeText(finding.rule_id || finding.category || "kavach-advanced-finding", 255);
+      addRule(ruleId, {
+        name: safeText(finding.category || ruleId, 255),
+        shortDescription: { text: safeText(`${finding.engine || "advanced"} normalized finding`, 1024) },
+        fullDescription: { text: safeText((finding.blockers || ["Static evidence requires validation."]).join(" "), 1024) }
+      });
+      const sink = finding.sink_location || finding.source_location || {};
+      const uri = sourceUri(sink.path);
+      const startLine = line(sink.line);
+      sarifResults.push({
+        ruleId,
+        level: finding.status === "confirmed" ? "error" : "warning",
+        message: { text: safeText(`${finding.category || ruleId}: ${(finding.evidence || [])[0]?.message || "Static flow evidence requires validation."}`) },
+        locations: [location(uri, startLine)],
+        partialFingerprints: { "kavach/v1": safeText(finding.fingerprint || digest([ruleId, uri, startLine].join("\0")), 255) }
+      });
+    }
   }
 
   for (const item of result?.audit?.findings || []) {

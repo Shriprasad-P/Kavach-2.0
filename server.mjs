@@ -17,6 +17,7 @@ import { analyzeJavaScriptFiles } from "./advanced-detection.mjs";
 import { validateFindingCollection } from "./normalized-finding.mjs";
 import { buildAttackPaths } from "./attack-path-explorer.mjs";
 import { parseRepairResponse } from "./repair-agent.mjs";
+import { runSemgrep } from "./semgrep-adapter.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
@@ -38,6 +39,23 @@ const LOCAL_MODEL_TIMEOUT_MS = boundedIntegerEnv("FIELDNOTE_LOCAL_MODEL_TIMEOUT_
 const OLLAMA_CONTEXT_LENGTH = boundedIntegerEnv("FIELDNOTE_OLLAMA_NUM_CTX", 8192, 2048, 65536);
 const MODEL_PROVIDERS = new Set(["ollama", "mlx", "apple-fm", "codex", "gemini-cli"]);
 const jobs = new Map();
+
+async function runOptionalSemgrep(files, scanId, revision) {
+  if (!FEATURE_FLAGS.semgrep) return { state: "disabled", findings: [], error: "Semgrep is disabled by feature flag." };
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "kavach-semgrep-"));
+  try {
+    for (const file of files) {
+      const relative = normalizePath(file.path);
+      if (!relative || typeof file.content !== "string") continue;
+      const destination = path.join(root, ...relative.split("/"));
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.writeFile(destination, file.content, { encoding: "utf8", flag: "wx", mode: 0o600 });
+    }
+    return await runSemgrep(root, { scanId, revision, config: process.env.KAVACH_SEMGREP_CONFIG || "auto" });
+  } finally {
+    await fs.rm(root, { recursive: true, force: true }).catch(() => {});
+  }
+}
 
 const IGNORED_DIRS = new Set([
   ".git", ".svn", ".hg", "node_modules", ".next", ".nuxt", ".turbo",
@@ -1781,6 +1799,14 @@ async function runScan(job, payload, user) {
         errors: [...advancedDetection.errors, ...validated.errors.map(item => ({ type: "invalid-normalized-finding", ...item }))]
       };
     }
+    const semgrep = FEATURE_FLAGS.semgrep
+      ? await runOptionalSemgrep(files, job.id, collected.source.revision || "unknown")
+      : { state: "disabled", findings: [], error: "Semgrep is disabled by feature flag." };
+    const combinedAdvancedFindings = validateFindingCollection([...advancedDetection.findings, ...(semgrep.findings || [])]);
+    advancedDetection = {
+      findings: combinedAdvancedFindings.findings,
+      errors: [...advancedDetection.errors, ...combinedAdvancedFindings.errors.map(item => ({ type: "invalid-normalized-finding", ...item }))]
+    };
     const attackPaths = FEATURE_FLAGS.attackPathExplorer
       ? buildAttackPaths(advancedDetection.findings, { scanId: job.id })
       : { paths: [], errors: [], truncated: false };
@@ -1890,6 +1916,13 @@ async function runScan(job, payload, user) {
       report += `\n\n## Known affected dependencies (OSV)\n\n${cveLines}\n\n## Deterministic source-pattern leads\n\n${patternLines}\n\n## CVE IDs mentioned in source\n\n${scan.cveMentions.length ? scan.cveMentions.map(item => `- ${item.id} — mentioned at ${item.path}:${item.line}; a source mention is not a dependency match.`).join("\n") : "No CVE identifiers were found in scanned text."}`;
       audit.artifacts["REPORT.md"] = report;
     }
+    const advancedLines = advancedDetection.findings.length
+      ? advancedDetection.findings.map(item => `- **${item.category}** — ${item.sink_location.path}:${item.sink_location.line}; ${item.engine}; status: ${item.status}; requires validation.`).join("\n")
+      : "No normalized advanced findings were produced; the opt-in advanced detector was disabled or unavailable.";
+    const attackPathLines = attackPaths.paths.length
+      ? attackPaths.paths.map(item => `- **${item.category}** — ${item.source.path}:${item.source.line} → ${item.sink.path}:${item.sink.line}; observed static flow only.`).join("\n")
+      : "No attack paths were produced; the opt-in explorer was disabled or had no validated static flows.";
+    report += `\n\n## Advanced normalized findings\n\n${advancedLines}\n\n## Attack paths\n\n${attackPathLines}\n\n## Semgrep adapter\n\n- Enabled: ${FEATURE_FLAGS.semgrep ? "yes" : "no"}\n- State: ${semgrep.state}\n- Error: ${semgrep.error || "none"}`;
     const sandboxLines = sandbox.state === "not-requested"
       ? "The Docker test check was not requested."
       : sandbox.state === "blocked"
@@ -1923,6 +1956,7 @@ async function runScan(job, payload, user) {
       sourceFindings: allSourceFindings,
       advancedFindings: advancedDetection.findings,
       advancedDetection: { enabled: FEATURE_FLAGS.advancedDetection, errors: advancedDetection.errors },
+      semgrep: { enabled: FEATURE_FLAGS.semgrep, state: semgrep.state, error: semgrep.error || "", findings: semgrep.findings || [] },
       attackPaths: attackPaths.paths,
       attackPathExplorer: { enabled: FEATURE_FLAGS.attackPathExplorer, errors: attackPaths.errors, truncated: attackPaths.truncated },
       cveMentions: scan.cveMentions,

@@ -2,17 +2,16 @@
 
 Current checkpoint: Phase 4 — AI fix agent, `COMPLETED`.
 
-Last verified checkpoint: `5aee956` completed Phase 0.
+Last verified checkpoint: `fbabc7b` completed Phase 4.
 
 Current safe continuation:
 
-1. Connect the tested optional Semgrep adapter to the opt-in advanced scan path.
-2. Add deliberate UI presentation for advanced findings without changing the legacy view when disabled.
-3. Complete the AI fix agent's structured proposal/review contract and tests without enabling automatic execution.
+1. Complete environment-dependent Phase 5 verification where available.
+2. Keep optional Google ADK out of scope until core release blockers are resolved.
 
 Phase 1 evidence so far:
 
-- Node suite: 116 passed, 0 failed.
+- Node suite: 117 passed, 0 failed.
 - Self-healing Python suite: 15 passed, 0 failed at the Phase 0 baseline.
 - Held-out AST benchmark: 10 cases, TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
 - Semgrep live execution: not claimed; the adapter is tested, but Semgrep is not installed/configured in this environment.
@@ -30,6 +29,13 @@ Phase 5 evidence:
 - Release checks and compatibility documentation are implemented in `PHASE_5_RELEASE_REPORT.md`.
 - Docker Compose config, deterministic benchmark, CLI compatibility, regression suites, and repeated-pass evidence were verified.
 - Phase 5 remains IN_PROGRESS because Multipass, a configured AI provider, an authenticated browser journey, and a fully cached Docker repair environment are unavailable in this host environment.
+
+Phase 5 integration update:
+
+- Semgrep is now connected to the opt-in scan path through a disposable snapshot and `KAVACH_SEMGREP=false` by default.
+- Advanced normalized findings and attack paths are shown in the existing report UI and exported additively to SARIF and Markdown.
+- Legacy scan compatibility was verified with all new flags disabled; opt-in AST and attack-path output was verified in a subprocess.
+- Semgrep-enabled execution returned the actual `unavailable` state without interrupting AST scanning because Semgrep is not installed.
 
 Phase 6 evidence:
 

@@ -39,7 +39,8 @@ Phase 1 checkpoint:
 - Added AST and normalization tests; the full Node suite passes with 106 tests.
 - Added a bounded optional Semgrep adapter. It is not invoked unless advanced detection is explicitly enabled, and it reports unavailable, timeout, output-limit, and malformed-output states without weakening legacy results.
 - Added a held-out local benchmark with five vulnerable/patched pairs across the supported categories. Measured result: TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
-- Remaining: connect optional Semgrep results to the advanced scan path, complete server-side snapshot/path validation, and add deliberate UI presentation without changing the legacy view when the flag is disabled.
+- Integration update: Semgrep is connected through a disposable snapshot; advanced findings and attack paths are rendered in the existing report UI and exported additively to SARIF and Markdown.
+- Live Semgrep execution remains unavailable because the binary is not installed.
 
 Phase 2 checkpoint:
 
