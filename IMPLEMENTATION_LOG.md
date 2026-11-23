@@ -40,3 +40,10 @@
 - Added structured proposal review evidence, deterministic proposal validation, and original-hash checks before isolated patching.
 - Full evidence run: 112 Node tests passed and 15 Python tests passed.
 - Blocker: no configured AI provider is available to verify live enabled, timeout, and malformed-response behavior.
+
+### Phase 5 in progress
+
+- Added deterministic release commands: `npm run benchmark:deterministic` and `npm run test:all`.
+- Verified Docker Compose syntax and CLI compatibility.
+- Ran the repeated fixture workflow and preserved its actual report/evidence under `testing/results/2026-11-23T09-48-49-226Z/`.
+- Multipass is unavailable on this host; no VM result is claimed.

@@ -25,4 +25,10 @@ Phase 4 evidence:
 - Phase 4 is not complete: no AI provider is configured for live enabled/provider-timeout/malformed-response verification.
 - Phase 5 will begin only after that provider-level evidence is available.
 
+Phase 5 evidence:
+
+- Release checks and compatibility documentation are implemented in `PHASE_5_RELEASE_REPORT.md`.
+- Docker Compose config, deterministic benchmark, CLI compatibility, regression suites, and repeated-pass evidence were verified.
+- Phase 5 remains IN_PROGRESS because Multipass, a configured AI provider, an authenticated browser journey, and a fully cached Docker repair environment are unavailable in this host environment.
+
 New features remain disabled by default.

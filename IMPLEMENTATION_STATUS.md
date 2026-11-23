@@ -25,7 +25,7 @@ Implemented:
 | 2. Normalized finding contract | COMPLETED |
 | 3. Attack path explorer | COMPLETED |
 | 4. AI fix agent | IN_PROGRESS |
-| 5. Patch review interface | NOT_STARTED |
+| 5. Integration and release | IN_PROGRESS |
 | 6. Isolated patch verification | PARTIALLY_IMPLEMENTED |
 | 7. Integration and release | IN_PROGRESS |
 | 8. Google ADK | NOT_STARTED |
