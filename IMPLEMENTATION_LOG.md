@@ -14,5 +14,8 @@
 - Added `advanced-detection.mjs` with bounded Babel AST parsing and intraprocedural taint tracking.
 - Added `normalized-finding.mjs` with schema version `kavach-finding/v1`.
 - Wired advanced findings into scan results only when `KAVACH_ADVANCED_DETECTION=true`.
-- Added AST tests. Current full Node suite: 103 passed, 0 failed.
+- Added AST tests. Current full Node suite: 106 passed, 0 failed.
+- Added a bounded optional Semgrep adapter and path-normalization tests. Semgrep stderr is kept separate from JSON output; unavailable, timeout, output-limit, and malformed-output states are explicit.
+- Added a held-out benchmark covering five vulnerable/patched pairs. Actual measured result: TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
+- Semgrep is not installed/configured in this environment, so no live Semgrep scan result is claimed.
 - Remaining work is documented in `IMPLEMENTATION_STATUS.md`.

@@ -15,7 +15,7 @@ Implemented:
 - Unit coverage for default, opt-in, and false-like values.
 - Baseline CLI, SARIF, and Markdown evidence is recorded in `BASELINE_COMPATIBILITY_REPORT.md`.
 - Provider-unavailable behavior, database boundaries, migration notes, and Docker restrictions are documented.
-- Full regression suite passed: 99 Node tests and 15 self-healing Python tests.
+- Full regression suite passed: 106 Node tests and 15 self-healing Python tests.
 
 ## Later phases
 
@@ -36,7 +36,9 @@ Phase 1 checkpoint:
 - Implemented intraprocedural taint propagation and sanitizer boundaries.
 - Implemented normalized `kavach-finding/v1` findings for SQL injection, XSS, command injection, SSRF, and path traversal sinks.
 - Parse failures are returned as errors and do not interrupt legacy scanning.
-- Added four AST and normalization tests; the full Node suite passes with 103 tests.
-- Remaining: optional Semgrep adapter, held-out vulnerable/patched benchmark, measured precision/recall/F1, and broader server/UI presentation.
+- Added AST and normalization tests; the full Node suite passes with 106 tests.
+- Added a bounded optional Semgrep adapter. It is not invoked unless advanced detection is explicitly enabled, and it reports unavailable, timeout, output-limit, and malformed-output states without weakening legacy results.
+- Added a held-out local benchmark with five vulnerable/patched pairs across the supported categories. Measured result: TP 5, FP 0, FN 0, TN 5; precision 1.0, recall 1.0, F1 1.0.
+- Remaining: connect optional Semgrep results to the advanced scan path, complete server-side snapshot/path validation, and add deliberate UI presentation without changing the legacy view when the flag is disabled.
 
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.
