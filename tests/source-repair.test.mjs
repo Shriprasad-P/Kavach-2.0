@@ -75,3 +75,20 @@ test("source repair rejects a snapshot whose original hash changed", async () =>
     ]
   }), /original hash/i);
 });
+
+test("source repair does not verify when the security rescan is unresolved", async () => {
+  const sourceFiles = [{ path: "src/runner.js", content: "exec(userInput);\n" }];
+  const proposal = (await runSelfHealingPython("source_proposal", { finding, source_files: sourceFiles })).proposal;
+  const result = await executeApprovedSourceRepair({
+    proposal,
+    files: [
+      { path: "package.json", content: '{"name":"rescan-fixture","private":true,"scripts":{"test":"node --test"}}\n' },
+      ...sourceFiles,
+      { path: "test/runner.test.js", content: "import test from 'node:test'; test('fixture', () => {});\n" }
+    ],
+    rescan: async () => ({ state: "unresolved", message: "The original finding remains." })
+  });
+  assert.notEqual(result.status, "VERIFIED");
+  assert.equal(result.verification.state, "unresolved");
+  assert.ok(result.verificationEvidence.mandatoryChecks.includes("security-rescan"));
+});

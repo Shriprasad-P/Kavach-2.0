@@ -47,3 +47,10 @@
 - Verified Docker Compose syntax and CLI compatibility.
 - Ran the repeated fixture workflow and preserved its actual report/evidence under `testing/results/2026-11-23T09-48-49-226Z/`.
 - Multipass is unavailable on this host; no VM result is claimed.
+
+### Phase 6 verification hardening
+
+- Added original-hash enforcement before source and dependency patch application.
+- Added source verification evidence for mandatory checks and explicit unresolved-rescan coverage.
+- Tests: 113 Node tests passed, 0 failed; 15 Python tests passed.
+- Full dependency repair success remains unverified because the pinned Docker image/package cache is unavailable.

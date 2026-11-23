@@ -27,5 +27,6 @@ Date: 2026-11-23
 - The model-backed benchmark requires a configured provider; the deterministic benchmark is the reproducible local fallback.
 - A signed-in browser journey and production load test were not executed in this checkpoint.
 - Docker-dependent repair success requires the pinned Kavach image and its offline package cache; the repeated fixture run correctly reported missing cache/image failures instead of success.
+- Phase 6 verification checks now reject changed snapshots and preserve unresolved rescan status as non-success.
 
 Phase 5 remains `IN_PROGRESS` until the environment-dependent provider, Multipass, authenticated browser, and Docker-cache checks are available.

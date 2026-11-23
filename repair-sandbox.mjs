@@ -202,7 +202,7 @@ export async function executeApprovedSourceRepair({ files, proposal, rescan = as
     checks.push({ name: "original-finding-resolved", status: rescanStatus, mandatory: true, actualResult: verification.state, evidenceLocation: "repair-attempt.verification", detail: verification.message });
     checks.push({ name: "repository-integrity", status: "passed", mandatory: true, actualResult: "original repository was not mounted", evidenceLocation: "repair-attempt.workspace", detail: "The repair operated only on a disposable staged workspace." });
     const mandatoryPassed = checks.filter(item => item.mandatory).every(item => item.status === "passed");
-    return { status: mandatoryPassed ? "VERIFIED" : "PARTIALLY_VERIFIED", patch: change, checks, verification, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
+    return { status: mandatoryPassed ? "VERIFIED" : "PARTIALLY_VERIFIED", patch: change, checks, verification, verificationEvidence: { mandatoryChecks: checks.filter(item => item.mandatory).map(item => item.name), recordedAt: new Date().toISOString() }, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
   } finally {
     await fs.rm(hostRoot, { recursive: true, force: true }).catch(() => {});
   }

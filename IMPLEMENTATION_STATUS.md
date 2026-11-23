@@ -67,4 +67,13 @@ Phase 4 checkpoint:
 - Full Node suite passes with 112 tests; live model execution is not claimed.
 - Phase 4 remains IN_PROGRESS because no AI provider is configured for live enabled, timeout, and malformed-response verification.
 
+Phase 6 checkpoint:
+
+- Original file hashes are checked after staging and before patch application.
+- Source and dependency repairs run only in disposable temporary workspaces.
+- Mandatory test, rescan, original-finding, and repository-integrity checks are recorded as evidence.
+- Unresolved or failed rescans cannot produce `VERIFIED`.
+- Full Node suite passed: 113 tests, 0 failures; Python suite passed: 15 tests.
+- The dependency-repair success path remains environment-blocked by the unavailable pinned Docker image/package cache.
+
 Statuses are evidence-based and will only move to VERIFIED after tests support the acceptance criteria.
