@@ -10,3 +10,18 @@ node_modules/
 *.log
 *service-account*.json
 *-firebase-adminsdk-*.json
+
+# Generated documentation and audit artifacts
+*.docx
+*_For_Humanization.txt
+*_Humanized.txt
+Kavach_Project_Documentation_*.md
+docx_render*/
+kavach_doc_assets/
+build_*_kavach_doc.py
+build_kavach_doc.py
+a11y_complete*.json
+
+# Local Python and test caches
+__pycache__/
+*.py[cod]
