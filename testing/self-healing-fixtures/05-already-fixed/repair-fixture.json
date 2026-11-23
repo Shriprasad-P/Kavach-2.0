@@ -1,0 +1,5 @@
+{
+  "scenario": "already-fixed",
+  "expected": "NO_REPAIR_JOB",
+  "finding": null
+}

@@ -6,13 +6,29 @@
     <meta name="description" content="Review public Git repositories and local project folders for known dependency vulnerabilities and source-level security leads.">
     <meta name="theme-color" content="#f3f6fb">
     <title>Kavach: Project Security Review</title>
+    <script>
+      (() => {
+        const mode = ["light", "dark", "system"].includes(localStorage.getItem("kavach-theme")) ? localStorage.getItem("kavach-theme") : "system";
+        const dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.themeMode = mode;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <link rel="stylesheet" href="/styles.css">
-    <link rel="stylesheet" href="/hallmark-refresh.css">
-    <script type="module" src="/app.js?v=provider-state-sync-1"></script>
+    <link rel="stylesheet" href="/hallmark-refresh.css?v=alignment-profile-2">
+    <script type="module" src="/app.js?v=provider-state-sync-2"></script>
   </head>
   <body>
     <section class="auth-gate" id="auth-gate" aria-labelledby="auth-title">
       <div class="auth-card">
+        <div class="auth-preferences">
+          <label class="visually-hidden" for="auth-theme-select">Theme</label>
+          <select class="theme-select" id="auth-theme-select" aria-label="Theme">
+            <option value="system">◌ System</option>
+            <option value="light">☀ Light</option>
+            <option value="dark">◐ Dark</option>
+          </select>
+        </div>
         <a class="brand auth-brand" href="#" aria-label="Kavach home">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
           <span class="brand-copy"><strong class="wordmark">KAVACH</strong><small>Project Security Review</small></span>
@@ -24,6 +40,10 @@
           <input id="auth-email" class="text-field" type="email" autocomplete="email" required maxlength="320" placeholder="you@example.com">
           <label class="auth-label" for="auth-password">Password</label>
           <input id="auth-password" class="text-field" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="At least 8 characters">
+          <div id="auth-confirm-password-group" class="hidden">
+            <label class="auth-label" for="auth-confirm-password">Confirm your password</label>
+            <input id="auth-confirm-password" class="text-field" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Confirm your password">
+          </div>
           <div class="auth-message" id="auth-message" role="status" aria-live="polite">Checking Firebase configuration…</div>
           <button class="button button-primary auth-submit" id="auth-submit" type="submit" disabled>Continue</button>
           <button class="auth-reset" id="auth-reset" type="button" disabled>Forgot your password?</button>
@@ -33,7 +53,7 @@
       </div>
       <aside class="auth-side-note" aria-label="How Kavach reviews a project">
         <div class="auth-side-meta"><span>Kavach / review path</span><span class="auth-local-tag"><i aria-hidden="true"></i> Local workspace</span></div>
-        <div class="auth-side-copy"><p>Find risks.<br>Review evidence.</p><span>Each report carries its evidence, open questions, and next steps.</span></div>
+        <div class="auth-side-copy"><p>Find risks.<br>Review evidence.</p><span>Each report carries its evidence, open questions, and next steps.</span><span class="auth-self-healing-note"><strong>Self-healing</strong> proposes approved dependency repairs in an isolated workspace, verifies them in Docker, and reports the result.</span></div>
         <div class="auth-flow" aria-label="Review stages">
           <div class="auth-flow-step"><span>01</span><strong>Map source</strong></div>
           <div class="auth-flow-step"><span>02</span><strong>Check leads</strong></div>
@@ -50,11 +70,29 @@
         </a>
 
         <nav class="nav-list">
+          <button class="nav-item" type="button" data-view="overview">
+            <span class="nav-icon icon-report" aria-hidden="true"></span><span>Overview</span><span class="nav-shortcut">00</span>
+          </button>
           <button class="nav-item active" type="button" data-view="review" aria-current="page">
             <span class="nav-icon icon-scan" aria-hidden="true"></span><span>New review</span><span class="nav-shortcut">01</span>
           </button>
+          <button class="nav-item" type="button" data-view="vulnerabilities">
+            <span class="nav-icon icon-report" aria-hidden="true"></span><span>Vulnerabilities</span><span class="nav-count" id="vulnerability-count">0</span>
+          </button>
+          <button class="nav-item" type="button" data-view="repairs">
+            <span class="nav-icon icon-scan" aria-hidden="true"></span><span>Self-healing</span><span class="nav-count" id="repair-count">0</span>
+          </button>
+          <button class="nav-item" type="button" data-view="progress">
+            <span class="nav-icon icon-method" aria-hidden="true"></span><span>Live monitoring</span>
+          </button>
           <button class="nav-item" type="button" data-view="reports">
             <span class="nav-icon icon-report" aria-hidden="true"></span><span>Reports</span><span class="nav-count" id="report-count">0</span>
+          </button>
+          <button class="nav-item" type="button" data-view="analytics">
+            <span class="nav-icon icon-report" aria-hidden="true"></span><span>Analytics</span>
+          </button>
+          <button class="nav-item" type="button" data-view="settings">
+            <span class="nav-icon icon-method" aria-hidden="true"></span><span>Settings</span>
           </button>
           <button class="nav-item" type="button" data-view="method">
             <span class="nav-icon icon-method" aria-hidden="true"></span><span>Audit method</span>
@@ -80,12 +118,50 @@
             <span class="topbar-secure"><span class="lock-icon" aria-hidden="true"></span> <span id="privacy-status">Local model selected</span></span>
             <span class="topbar-divider"></span>
             <div class="service-status" aria-live="polite"><span id="postgres-status" class="service-pill">PostgreSQL: checking</span><span id="firestore-status" class="service-pill">Firestore: checking</span><span id="docker-status" class="service-pill">Docker: checking</span></div>
-            <span id="signed-in-email" class="signed-in-email"></span>
-            <button class="text-button sign-out-button" id="sign-out" type="button">Sign out</button>
-            <span class="topbar-divider"></span>
-            <button class="help-link" type="button" data-view="method">How it works</button>
+            <span id="selected-model-name" class="selected-model-name" title="Selected model"></span>
+            <div class="topbar-account-group">
+              <span id="repair-notification-status" class="service-pill">Repairs: checking</span>
+              <span id="repair-metric-status" class="service-pill">Metrics: checking</span>
+              <span class="topbar-divider"></span>
+              <button class="help-link" type="button" data-view="method">How it works</button>
+            </div>
+            <div class="topbar-preferences">
+              <label class="visually-hidden" for="theme-select">Theme</label>
+              <select class="theme-select" id="theme-select" aria-label="Theme">
+                <option value="system">◌ System</option>
+                <option value="light">☀ Light</option>
+                <option value="dark">◐ Dark</option>
+              </select>
+              <div class="profile-menu">
+                <button class="profile-button" id="profile-button" type="button" aria-expanded="false" aria-controls="profile-panel">
+                  <span class="profile-avatar" aria-hidden="true">T</span><span>Profile</span>
+                </button>
+                <div class="profile-panel hidden" id="profile-panel" role="menu">
+                  <span class="profile-panel-label">Signed in as</span>
+                  <strong id="signed-in-email" class="signed-in-email"></strong>
+                  <button class="text-button sign-out-button" id="sign-out" type="button">Sign out</button>
+                </div>
+              </div>
+            </div>
           </div>
         </header>
+
+        <section class="workspace-view hidden" id="view-overview">
+          <div class="page-heading"><h1>Security overview</h1><p class="intro-lede">Actual scan, vulnerability, repair, and verification data from this workspace.</p></div>
+          <div class="overview-stats" id="overview-stats"></div>
+          <div class="report-layout overview-layout"><div class="report-results"><section class="report-section"><div class="report-section-head"><h2>Recent security activity</h2></div><div id="overview-activity" class="finding-list"></div></section></div><aside class="report-rail"><div class="report-rail-card"><span class="section-kicker">Repair performance</span><div id="overview-repair-metrics"></div></div><div class="report-rail-card"><span class="section-kicker">Quick actions</span><p><button class="button button-outline" type="button" data-view="review">Start a scan</button></p><p><button class="button button-outline" type="button" data-view="vulnerabilities">View vulnerabilities</button></p><p><button class="button button-outline" type="button" data-view="repairs">Review repairs</button></p></div></aside></div>
+        </section>
+
+        <section class="workspace-view hidden" id="view-vulnerabilities">
+          <div class="page-heading"><h1>Vulnerabilities</h1><p class="intro-lede">Findings from saved scans. Repair actions remain controlled by the backend.</p></div>
+          <div class="filter-row"><input id="vulnerability-search" class="text-field" type="search" placeholder="Search findings or repositories" aria-label="Search vulnerabilities"><select id="vulnerability-severity" class="select-field" aria-label="Filter severity"><option value="">All severities</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></div>
+          <div id="vulnerability-list" class="finding-list"></div>
+        </section>
+
+        <section class="workspace-view hidden" id="view-repairs">
+          <div class="page-heading"><h1>Self-healing control center</h1><p class="intro-lede">Repair proposals, approvals, isolated execution, and verification history.</p></div>
+          <div class="overview-stats" id="repair-stats"></div><div id="repair-list" class="finding-list"></div>
+        </section>
 
         <section class="workspace-view" id="view-review">
           <div class="intro-grid">
@@ -197,6 +273,12 @@
               <label class="check-label"><input id="run-docker-tests" type="checkbox" checked><span>Use Docker</span></label>
             </div>
 
+            <div class="lookup-row self-healing-info-row" aria-label="Self-healing engine">
+              <div class="lookup-icon" aria-hidden="true">↻</div>
+              <div class="lookup-copy"><strong>Self-healing engine</strong><span>For confirmed OSV npm findings, Kavach checks eligibility, proposes a verified fixed version, waits for your approval, repairs a temporary workspace, tests it in Docker, rescans it, and writes a report.</span></div>
+              <span class="service-pill" id="self-healing-status">Checking</span>
+            </div>
+
             <div class="submit-row">
               <div class="submit-privacy"><span class="lock-icon" aria-hidden="true"></span><span>Source review runs locally. Docker source copies use the remaining 100 MB temporary space and are removed after the review.</span></div>
               <button class="button button-primary" id="start-scan" type="button">Review project</button>
@@ -253,6 +335,16 @@
             <button class="text-button" id="open-latest-report" type="button">Open latest report</button>
           </div>
           <div class="reports-list" id="reports-list"></div>
+        </section>
+
+        <section class="workspace-view hidden" id="view-analytics">
+          <div class="page-heading"><h1>Analytics</h1><p class="intro-lede">Metrics are calculated from PostgreSQL repair and scan records.</p></div>
+          <div id="analytics-content" class="method-sheet"></div>
+        </section>
+
+        <section class="workspace-view hidden" id="view-settings">
+          <div class="page-heading"><h1>Settings</h1><p class="intro-lede">Current runtime settings and supported self-healing boundaries.</p></div>
+          <div class="method-sheet" id="settings-content"></div>
         </section>
 
         <section class="workspace-view hidden" id="view-method">

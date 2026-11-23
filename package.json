@@ -7,7 +7,8 @@
     "start": "node server.mjs",
     "scan": "node kavach-cli.mjs scan",
     "benchmark": "node benchmarks/run.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "test:self-healing": "python3 -m unittest discover -s self_healing -p 'test_*.py'"
   },
   "bin": {
     "kavach": "./kavach-cli.mjs"

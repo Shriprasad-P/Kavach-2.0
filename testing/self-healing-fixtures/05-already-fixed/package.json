@@ -1,0 +1,7 @@
+{
+  "name": "kavach-fixture-already-fixed",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "node --test" },
+  "dependencies": { "lodash": "4.17.21" }
+}

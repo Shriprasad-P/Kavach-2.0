@@ -15,11 +15,14 @@ const $ = id => document.getElementById(id);
 const IGNORED_DIRS = new Set([".git", ".svn", ".hg", "node_modules", ".next", ".nuxt", ".turbo", ".cache", ".venv", "venv", "__pycache__", ".pytest_cache", ".fieldnote-postgres", ".kavach", "dist", "build", "coverage", "out", "pods", "deriveddata"]);
 const BINARY_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tar", ".7z", ".rar", ".mp3", ".mp4", ".mov", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".dylib", ".so", ".dll", ".exe", ".class", ".jar", ".bin", ".lockb", ".db", ".sqlite", ".wasm", ".pb", ".onnx"]);
 const ACTIVE_JOB_SESSION_KEY = "fieldnote.active-job";
+const THEME_STORAGE_KEY = "kavach-theme";
 
 let sourceMode = "git";
 let selectedFiles = [];
 let selectedSkipped = { ignored: 0, large: 0, binary: 0 };
 let reports = [];
+let repairJobs = [];
+let dashboardData = { findings: [], runs: [], repairs: [], metrics: {} };
 let currentResult = null;
 let currentJobId = null;
 let modelRequestNumber = 0;
@@ -31,6 +34,29 @@ let authMode = "signin";
 let postgresAvailable = false;
 let profileSaveTimer = null;
 let authReady = false;
+
+function validThemeMode(value) {
+  return ["light", "dark", "system"].includes(value) ? value : "system";
+}
+
+function resolvedTheme(mode) {
+  return mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+}
+
+function applyTheme(mode, persist = true) {
+  const selected = validThemeMode(mode);
+  document.documentElement.dataset.themeMode = selected;
+  document.documentElement.dataset.theme = resolvedTheme(selected);
+  if (persist) localStorage.setItem(THEME_STORAGE_KEY, selected);
+  const select = $("theme-select");
+  if (select && select.value !== selected) select.value = selected;
+  const authSelect = $("auth-theme-select");
+  if (authSelect && authSelect.value !== selected) authSelect.value = selected;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = selected === "dark" ? "#151922" : "#f3f6fb";
+}
+
+applyTheme(localStorage.getItem(THEME_STORAGE_KEY), false);
 
 function escapeHtml(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -74,10 +100,17 @@ async function refreshInfrastructure() {
     postgresAvailable = postgres.state === "connected";
     servicePill("postgres-status", "PostgreSQL", postgres.state, postgres.message);
     servicePill("docker-status", "Docker", docker.state, docker.message);
+    const repairStatus = $("self-healing-status");
+    if (repairStatus) {
+      repairStatus.textContent = docker.state === "ready" ? "Ready for confirmed npm findings" : "Waiting for Docker";
+      repairStatus.title = docker.message || "Self-healing requires Docker verification.";
+    }
   } catch {
     postgresAvailable = false;
     servicePill("postgres-status", "PostgreSQL", "offline", "Could not reach the local PostgreSQL status endpoint.");
     servicePill("docker-status", "Docker", "offline", "Could not reach the local Docker status endpoint.");
+    const repairStatus = $("self-healing-status");
+    if (repairStatus) repairStatus.textContent = "Waiting for local services";
   }
 }
 
@@ -92,6 +125,11 @@ function updateAuthMode() {
   const create = authMode === "create";
   $("auth-title").textContent = create ? "Create your workspace account" : "Sign in to your workspace";
   $("auth-password").autocomplete = create ? "new-password" : "current-password";
+  const confirmGroup = $("auth-confirm-password-group");
+  const confirmPassword = $("auth-confirm-password");
+  confirmGroup.classList.toggle("hidden", !create);
+  confirmPassword.required = create;
+  if (!create) confirmPassword.value = "";
   $("auth-submit").textContent = create ? "Create account" : "Continue";
   $("auth-reset").classList.toggle("hidden", create);
   $("auth-mode-toggle").textContent = create ? "Already have an account? Sign in" : "Create an account";
@@ -110,6 +148,8 @@ function showSignedOutWorkspace(message = "") {
   activeUid = "";
   providerSyncReady = false;
   reports = [];
+  repairJobs = [];
+  dashboardData = { findings: [], runs: [], repairs: [], metrics: {} };
   currentResult = null;
   postgresAvailable = false;
   $("app-shell").classList.add("hidden");
@@ -157,7 +197,7 @@ function showView(view) {
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  const labels = { review: "New review", report: "Safety report", reports: "Reports", method: "Audit method", progress: "Review in progress" };
+  const labels = { overview: "Security overview", review: "New review", vulnerabilities: "Vulnerabilities", repairs: "Self-healing", report: "Safety report", reports: "Reports", method: "Audit method", progress: "Review in progress", analytics: "Analytics", settings: "Settings" };
   $("breadcrumb-current").textContent = labels[view] || "New review";
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -218,6 +258,18 @@ function updateProviderPresentation() {
     : `Choose an available model from ${providerLabel(provider)}. Sign in to that CLI on this device; its account quotas and limits apply.`;
   $("model-label").textContent = local ? "Installed model" : "Available model";
   $("model-base").required = local;
+  updateHeaderModelName();
+}
+
+function updateHeaderModelName() {
+  const node = $("selected-model-name");
+  const select = $("model-select");
+  if (!node || !select) return;
+  const option = select.selectedOptions?.[0];
+  const label = option?.textContent?.trim() || select.value || "No model selected";
+  node.textContent = label;
+  node.title = "Selected model: " + label;
+  node.classList.toggle("empty", !select.value);
 }
 
 function updateAddressText() {
@@ -314,6 +366,7 @@ async function refreshModels(requestedProvider = getProvider()) {
       select.value = models.some(model => model.id === previous) ? previous : models.find(model => preferred.includes(model.id))?.id || models[0].id;
       setEngineStatus("connected", data.statusMessage || `${providerLabel(provider)} ready`, provider);
       localStorage.setItem("fieldnote-model", select.value);
+      updateHeaderModelName();
     }
   } catch {
     if (requestNumber !== modelRequestNumber || provider !== getProvider()) return;
@@ -329,6 +382,7 @@ async function refreshModels(requestedProvider = getProvider()) {
       select.value = fallback.some(model => model.id === previous) ? previous : fallback[0].id;
       setEngineStatus("connected", `${providerLabel(provider)} ready`, provider);
       localStorage.setItem("fieldnote-model", select.value);
+      updateHeaderModelName();
       return;
     }
     const option = document.createElement("option");
@@ -379,6 +433,11 @@ function rememberSettings() {
     clearTimeout(profileSaveTimer);
     profileSaveTimer = setTimeout(persistProfileSettings, 700);
   }
+}
+
+function saveSettingsImmediately() {
+  rememberSettings();
+  if (currentUser) persistProfileSettings();
 }
 
 function loadSettings() {
@@ -659,6 +718,7 @@ async function startScan() {
   if (!postgresAvailable) { showError("Local PostgreSQL is not ready. Start it with the Docker instructions in the setup guide, then try again."); return; }
   let payload;
   if (sourceMode === "git") {
+    selectedFiles = [];
     const gitUrl = $("git-url").value.trim();
     if (!gitUrl) { showError("Paste a public HTTPS repository URL to begin."); $("git-url").focus(); return; }
     payload = { sourceType: "git", gitUrl, gitBranch: $("git-branch")?.value.trim() || "" };
@@ -687,11 +747,6 @@ async function startScan() {
     if (!response.ok) { const error = new Error(data.error || "Could not start the review."); error.status = response.status; throw error; }
     currentJobId = data.id;
     saveActiveJob(activeUid, data.id);
-    if (payload.sourceType === "folder") {
-      selectedFiles = [];
-      payload.files = [];
-      $("folder-input").value = "";
-    }
     const result = await pollJob(data.id);
     finishScanResult(data.id, result);
   } catch (error) {
@@ -742,24 +797,88 @@ function findingCard(item, isCve, triageMap = {}) {
     : escapeHtml(item.title || "Review candidate");
   let detail = "";
   if (isCve) {
-    detail = '<div class="finding-detail"><p><strong>Package</strong> ' + escapeHtml(item.ecosystem + ": " + item.package + " " + item.version) + '</p><p><strong>Advisory</strong> ' + escapeHtml(item.advisoryId) + ": " + escapeHtml(item.summary) + '</p><p><strong>Lockfile</strong> ' + escapeHtml(item.manifest) + '</p></div>';
+    const fixedVersions = Array.isArray(item.fixedVersions) ? item.fixedVersions : [];
+    const repairEligibility = item.repairEligibility || { status: fixedVersions.length ? "ELIGIBLE" : "NEEDS_DEVELOPER_REVIEW", reason: fixedVersions.length ? "Review current repair requirements." : "NO VERIFIED FIX AVAILABLE: OSV did not provide a verified fixed version." };
+    const relationship = item.transitive ? "Transitive dependency" : item.direct ? "Direct dependency" : "Dependency relationship not established";
+    const chain = Array.isArray(item.dependencyChains) && item.dependencyChains.length
+      ? item.dependencyChains[0].map(node => node.name + "@" + node.version).join(" → ")
+      : "Dependency chain was not recorded.";
+    const fixMarkup = fixedVersions.length
+      ? '<p><strong>Available verified fixed version</strong> ' + escapeHtml(fixedVersions.join(", ")) + '</p>'
+      : '<p class="repair-warning"><strong>NO VERIFIED FIX AVAILABLE</strong><br>OSV did not provide a verified fixed version for this installed release. Kavach will not propose an automatic update.</p>';
+    const repairMarkup = repairEligibility.status === "ELIGIBLE"
+      ? '<button type="button" class="button button-outline repair-propose" data-repair-finding="' + escapeHtml(findingId) + '">Propose safe repair</button>'
+      : '<button type="button" class="button button-outline" disabled title="' + escapeHtml(repairEligibility.reason || "Repair requirements are not satisfied.") + '">' + (fixedVersions.length ? "View repair requirements" : "Repair unavailable") + '</button>';
+    detail = '<div class="finding-detail"><p><strong>Dependency type</strong> ' + escapeHtml(relationship) + '</p><p><strong>Package</strong> ' + escapeHtml(item.ecosystem + ": " + item.package + " " + item.version) + '</p><p><strong>Advisory</strong> ' + escapeHtml(item.advisoryId) + ": " + escapeHtml(item.summary) + '</p><p><strong>Lockfile</strong> ' + escapeHtml(item.manifest || item.lockfilePath || "Not recorded") + '</p>' + (item.parentPackage ? '<p><strong>Parent package</strong> ' + escapeHtml(item.parentPackage) + '</p>' : '') + '<p><strong>Dependency chain</strong> ' + escapeHtml(chain) + '</p>' + fixMarkup + '<p><strong>Repair eligibility</strong> ' + escapeHtml(repairEligibility.status) + ': ' + escapeHtml(repairEligibility.reason || "") + '</p>' + repairMarkup + '<div class="repair-inline-result" data-repair-result="' + escapeHtml(findingId) + '"></div></div>';
   } else {
-    detail = '<div class="finding-detail"><code class="code-evidence">' + escapeHtml(item.evidence || "No source excerpt available") + '</code><p><strong>Boundary</strong> ' + escapeHtml(item.boundary || "Review surrounding code and controls.") + '</p><p><strong>Possible impact</strong> ' + escapeHtml(item.impact || "Depends on the surrounding call path and deployment controls.") + '</p><p><strong>Suggested fix</strong> ' + escapeHtml(item.fix || "Verify the source path and apply the narrowest effective control.") + '</p>' + triageControlMarkup(findingId, triageMap) + '</div>';
+    const sourceRepair = item.category === "command-injection" && item.verdict === "confirmed"
+      ? '<button type="button" class="button button-outline repair-propose" data-repair-finding="' + escapeHtml(findingId) + '">Propose isolated source repair</button><div class="repair-inline-result" data-repair-result="' + escapeHtml(findingId) + '"></div>'
+      : "";
+    detail = '<div class="finding-detail"><code class="code-evidence">' + escapeHtml(item.evidence || "No source excerpt available") + '</code><p><strong>Boundary</strong> ' + escapeHtml(item.boundary || "Review surrounding code and controls.") + '</p><p><strong>Possible impact</strong> ' + escapeHtml(item.impact || "Depends on the surrounding call path and deployment controls.") + '</p><p><strong>Suggested fix</strong> ' + escapeHtml(item.fix || "Verify the source path and apply the narrowest effective control.") + '</p>' + sourceRepair + triageControlMarkup(findingId, triageMap) + '</div>';
   }
   return '<article class="finding-card"><div class="finding-top"><h3>' + heading + '</h3></div><div class="finding-meta">' + (isCve ? '<span>' + escapeHtml(item.package) + ' ' + escapeHtml(item.version) + '</span>' : '<span>' + idMarkup + '</span>') + chip + '</div>' + detail + '</article>';
+}
+
+function renderRepairInline(job) {
+  const container = document.querySelector(`[data-repair-result="${CSS.escape(job.findingId || "")}"]`);
+  if (!container) return;
+  const eligibility = job.eligibility || {};
+  const proposal = job.proposal || {};
+  const history = job.history || proposal.history || [];
+  const reasons = Array.isArray(eligibility.reasons) ? eligibility.reasons : [];
+  let html = '<div class="repair-inline-card"><strong>Self-healing: ' + escapeHtml(job.status || "UNKNOWN") + '</strong>';
+  if (job.riskClass) html += '<p>Risk class: <strong>' + escapeHtml(job.riskClass) + '</strong></p>';
+  if (Array.isArray(history) && history.length) html += '<p>Previous related attempts: ' + history.length + ' (current checks are still required).</p>';
+  if (reasons.length) html += '<ul>' + reasons.map(reason => '<li>' + escapeHtml(reason) + '</li>').join("") + '</ul>';
+  if (proposal.to_version) {
+    html += '<p>Proposed upgrade: <code>' + escapeHtml(proposal.package) + ' ' + escapeHtml(proposal.from_version) + ' → ' + escapeHtml(proposal.to_version) + '</code></p>';
+    if (job.status === "AWAITING_APPROVAL") html += '<button type="button" class="button button-primary repair-approve" data-repair-approve="' + escapeHtml(job.id) + '">Approve isolated repair</button><button type="button" class="button button-outline repair-reject" data-repair-reject="' + escapeHtml(job.id) + '">Reject</button>';
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+async function proposeRepair(findingId, button) {
+  if (!currentResult?.id || !findingId) return;
+  if (button) { button.disabled = true; button.textContent = "Preparing…"; }
+  try {
+    const response = await authorizedFetch("/api/runs/" + encodeURIComponent(currentResult.id) + "/repair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ findingId, files: selectedFiles, provider: getProvider(), model: $("model-select").value || "", modelBase: $("model-base").value.trim(), localModel: $("use-local-model").checked }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "The repair proposal could not be prepared.");
+    renderRepairInline(data.job);
+  } catch (error) {
+    const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
+    if (container) container.innerHTML = '<div class="repair-inline-card error">' + escapeHtml(error.message || "The repair proposal failed.") + '</div>';
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Propose safe repair"; }
+  }
+}
+
+async function decideRepair(jobId, decision) {
+  try {
+    const body = decision === "approve" ? { files: selectedFiles } : {};
+    const response = await authorizedFetch("/api/repair-jobs/" + encodeURIComponent(jobId) + "/" + decision, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "The repair decision could not be saved.");
+    renderRepairInline(data.job);
+  } catch (error) {
+    showError(error.message || "The repair decision could not be saved.");
+  }
 }
 
 function renderReport(result) {
   const cves = result.cveFindings || [];
   const findings = result.sourceFindings || [];
   const summary = result.summary || {};
+  const dependencyDiagnostics = Array.isArray(summary.dependencyDiagnostics) ? summary.dependencyDiagnostics : [];
   const coverage = result.coverage || {};
   const modelReview = result.modelReview || {};
   const cveLookup = result.cveLookup || {};
   const audit = result.audit || null;
   const triageMap = result.triage || {};
   const sandbox = result.sandbox || { state: "not-requested", reason: "No Docker test result was saved." };
-  const cveSection = cves.length ? cves.map(item => findingCard(item, true, triageMap)).join("") : '<div class="finding-empty">' + escapeHtml(cveLookup.state === "complete" ? "No known affected package versions were returned for the exact versions inventoried." : cveLookup.state === "off" ? "Online CVE lookup was turned off for this review." : cveLookup.message || "No CVE matches were returned.") + '</div>';
+  const dependencyDiagnosticMarkup = dependencyDiagnostics.length ? '<div class="repair-warning"><strong>Dependency graph needs review</strong><ul>' + dependencyDiagnostics.map(item => '<li>' + escapeHtml(item.message || item.type || "Dependency metadata could not be verified.") + '</li>').join("") + '</ul></div>' : "";
+  const cveSection = dependencyDiagnosticMarkup + (cves.length ? cves.map(item => findingCard(item, true, triageMap)).join("") : '<div class="finding-empty">' + escapeHtml(cveLookup.state === "complete" ? "No known affected package versions were returned for the exact versions inventoried." : cveLookup.state === "off" ? "Online CVE lookup was turned off for this review." : cveLookup.message || "No CVE matches were returned.") + '</div>');
   const sourceSection = findings.length ? findings.map(item => findingCard(item, false, triageMap)).join("") : '<div class="finding-empty">No source candidates were flagged by the configured checks or selected model.</div>';
   const mentions = result.cveMentions && result.cveMentions.length ? '<div class="report-subsection"><h4>CVEs named in source text</h4><div class="mention-list">' + result.cveMentions.map(item => '<div class="mention-row"><span>' + escapeHtml(item.id) + '</span><span>' + escapeHtml(item.path) + ':' + escapeHtml(item.line) + '</span></div>').join("") + '</div><p class="coverage-gaps">A CVE mentioned in a file is not a dependency match by itself.</p></div>' : "";
   const sourceLabel = result.source && result.source.label || "Project review";
@@ -905,14 +1024,18 @@ function renderReports() {
   const container = $("reports-list");
   if (!reports.length) {
     container.innerHTML = '<div class="empty-reports"><span class="empty-mark" aria-hidden="true">F.</span><strong>No saved reports yet.</strong><p>Completed reviews are saved in local PostgreSQL for this Firebase account. Source files are never stored in the report history.</p></div>';
-    return;
+    if (!repairJobs.length) return;
   }
-  container.innerHTML = reports.map((entry, index) => {
+  const reportRows = reports.map((entry, index) => {
     const result = entry.result || {};
     const summary = result.summary || entry.summary || {};
     const source = result.source || entry.source || {};
     return '<div class="report-row"><span class="report-row-index">' + String(index + 1).padStart(2, "0") + '</span><div class="report-row-title"><strong>' + escapeHtml(source.label || "Project review") + '</strong><span>' + escapeHtml(source.kind === "git" ? source.url : "Local project folder") + ', ' + escapeHtml(new Date(entry.createdAt).toLocaleString()) + '</span></div><span class="report-row-count">' + Number(summary.knownAffected || 0) + ' CVEs, ' + Number(summary.candidates || 0) + ' review leads</span><div class="report-row-actions"><button type="button" data-open-report="' + escapeHtml(entry.id) + '">Open report</button><button type="button" class="report-delete-button" data-delete-report="' + escapeHtml(entry.id) + '" aria-label="Delete saved report">Delete</button></div></div>';
   }).join("");
+  const repairRows = repairJobs.length
+    ? '<section class="repair-history"><div class="report-section-head"><h2>Self-healing repairs</h2><span class="section-count">' + repairJobs.length + ' jobs</span></div>' + repairJobs.map(job => '<div class="report-row"><span class="report-row-index">↳</span><div class="report-row-title"><strong>' + escapeHtml(job.repositoryName || "Project repair") + '</strong><span>' + escapeHtml(job.findingId || "Finding") + '</span></div><span class="report-row-count">' + escapeHtml(job.status || "UNKNOWN") + '</span><div class="report-row-actions"><button type="button" data-open-report="' + escapeHtml(job.scanRunId || "") + '">Open scan</button></div></div>').join("") + '</section>'
+    : '';
+  container.innerHTML = (reportRows || '<div class="empty-reports"><span class="empty-mark" aria-hidden="true">F.</span><strong>No saved reports yet.</strong><p>Completed reviews are saved in local PostgreSQL for this Firebase account. Source files are never stored in the report history.</p></div>') + repairRows;
 }
 
 async function deleteSavedReport(id) {
@@ -968,11 +1091,14 @@ async function saveFindingTriage(findingId, button) {
 
 async function refreshReports() {
   if (!currentUser) return;
-  const response = await authorizedFetch("/api/runs");
+  const [response, repairResponse, notificationResponse, metricsResponse] = await Promise.all([authorizedFetch("/api/runs"), authorizedFetch("/api/repair-jobs"), authorizedFetch("/api/repair-notifications"), authorizedFetch("/api/repair-metrics")]);
   const data = await response.json();
-  if (!response.ok) {
+  const repairData = await repairResponse.json();
+  const notificationData = await notificationResponse.json();
+  const metricsData = await metricsResponse.json();
+  if (!response.ok || !repairResponse.ok || !notificationResponse.ok || !metricsResponse.ok) {
     if (response.status === 401) { showSignedOutWorkspace("Your Firebase session ended. Sign in again to continue."); return; }
-    throw new Error(data.error || "Saved reviews could not be loaded.");
+    throw new Error(data.error || repairData.error || "Saved reviews could not be loaded.");
   }
   const cached = new Map(reports.map(item => [item.id, item]));
   reports = (data.runs || []).map(row => cached.get(row.id) || ({
@@ -982,7 +1108,106 @@ async function refreshReports() {
     summary: row.summary,
     result: null
   }));
+  repairJobs = repairData.jobs || [];
+  const unreadNotifications = (notificationData.notifications || []).filter(item => !item.read_at).length;
+  const notificationStatus = $("repair-notification-status");
+  if (notificationStatus) notificationStatus.textContent = unreadNotifications ? `Repairs: ${unreadNotifications} update${unreadNotifications === 1 ? "" : "s"}` : "Repairs: up to date";
+  const metricStatus = $("repair-metric-status");
+  if (metricStatus) metricStatus.textContent = `Repairs: ${Number(metricsData.metrics?.total || 0)} total`;
   renderReports();
+}
+
+function statCard(label, value, detail = "") {
+  return '<div class="overview-stat"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(value) + '</strong>' + (detail ? '<small>' + escapeHtml(detail) + '</small>' : '') + '</div>';
+}
+
+function findingSeverity(item) {
+  return String(item.severity || item.database_specific?.severity || "UNRATED").toUpperCase();
+}
+
+function renderDashboardFindings() {
+  const search = ($("vulnerability-search")?.value || "").trim().toLowerCase();
+  const severity = ($("vulnerability-severity")?.value || "").toUpperCase();
+  const findings = (dashboardData.findings || []).filter(item => {
+    const haystack = [item.id, item.advisoryId, item.title, item.summary, item.package, item.path, item.repository].filter(Boolean).join(" ").toLowerCase();
+    return (!search || haystack.includes(search)) && (!severity || findingSeverity(item) === severity);
+  });
+  const node = $("vulnerability-list");
+  if (!node) return;
+  node.innerHTML = findings.length ? findings.map(item => {
+    const source = item.findingType === "source";
+    const identifier = item.id || item.fingerprint || "Finding";
+    const detail = source ? (item.path || "Source finding") + (item.line ? ":" + item.line : "") : (item.package || "Dependency") + " " + (item.version || "");
+    return '<article class="finding-card"><div class="finding-top"><h3>' + escapeHtml(item.title || item.summary || identifier) + '</h3><span class="severity-chip ' + escapeHtml(findingSeverity(item).toLowerCase()) + '">' + escapeHtml(findingSeverity(item)) + '</span></div><div class="finding-meta"><span>' + escapeHtml(identifier) + '</span><span>' + escapeHtml(item.repository || "Project") + '</span><span>' + escapeHtml(detail) + '</span></div><div class="finding-detail"><p>' + escapeHtml(item.summary || item.reason || "No additional explanation was saved with this finding.") + '</p><p><strong>Detected</strong> ' + escapeHtml(item.detectedAt ? new Date(item.detectedAt).toLocaleString() : "Unknown") + '</p>' + (item.scanId ? '<button class="button button-outline" type="button" data-open-report="' + escapeHtml(item.scanId) + '">Open scan report</button>' : '') + '</div></article>';
+  }).join("") : '<div class="finding-empty"><strong>No matching findings.</strong><p>Only findings saved by this account are shown here.</p></div>';
+  const count = $("vulnerability-count");
+  if (count) count.textContent = String((dashboardData.findings || []).length);
+}
+
+function renderRepairDashboard() {
+  const metrics = dashboardData.metrics || {};
+  const stats = $("repair-stats");
+  if (stats) stats.innerHTML = [statCard("Total jobs", metrics.total || 0), statCard("Verified", metrics.successful || 0), statCard("Failed", metrics.failed || 0), statCard("Review required", metrics.review_required || 0), statCard("Pending", metrics.awaiting_approval || 0)].join("");
+  const node = $("repair-list");
+  if (!node) return;
+  node.innerHTML = dashboardData.repairs?.length ? dashboardData.repairs.map(job => '<article class="finding-card"><div class="finding-top"><h3>' + escapeHtml(job.finding_id || "Repair job") + '</h3><span class="state-chip">' + escapeHtml(job.status || "UNKNOWN") + '</span></div><div class="finding-meta"><span>' + escapeHtml(job.repository_name || "Project") + '</span><span>Risk: ' + escapeHtml(job.risk_class || "Not classified") + '</span><span>' + escapeHtml(job.created_at ? new Date(job.created_at).toLocaleString() : "") + '</span></div><div class="finding-detail"><p>Repair execution remains approval-gated and isolated from the original repository.</p></div></article>').join("") : '<div class="finding-empty"><strong>No repair jobs yet.</strong><p>Confirmed eligible findings will appear here after a proposal is created.</p></div>';
+  const count = $("repair-count");
+  if (count) count.textContent = String(metrics.total || dashboardData.repairs?.length || 0);
+}
+
+function renderOverview() {
+  const findings = dashboardData.findings || [];
+  const metrics = dashboardData.metrics || {};
+  const severityCounts = findings.reduce((out, item) => { const key = findingSeverity(item); out[key] = (out[key] || 0) + 1; return out; }, {});
+  const stats = $("overview-stats");
+  if (stats) stats.innerHTML = [statCard("Total findings", findings.length), statCard("Critical", severityCounts.CRITICAL || 0), statCard("High", severityCounts.HIGH || 0), statCard("Medium", severityCounts.MEDIUM || 0), statCard("Low", severityCounts.LOW || 0), statCard("Successful repairs", metrics.successful || 0), statCard("Pending approvals", metrics.awaiting_approval || 0)].join("");
+  const activity = $("overview-activity");
+  if (activity) activity.innerHTML = dashboardData.runs?.length ? dashboardData.runs.slice(0, 8).map(run => '<div class="report-row"><span class="report-row-index">•</span><div class="report-row-title"><strong>' + escapeHtml(run.project_name || "Project review") + '</strong><span>' + escapeHtml(run.created_at ? new Date(run.created_at).toLocaleString() : "") + '</span></div><span class="report-row-count">' + Number(run.summary?.knownAffected || 0) + ' CVEs, ' + Number(run.summary?.candidates || 0) + ' leads</span></div>').join("") : '<div class="finding-empty"><strong>No saved scan activity.</strong><p>Start a review to populate this workspace.</p></div>';
+  const metricNode = $("overview-repair-metrics");
+  if (metricNode) metricNode.innerHTML = '<div class="coverage-stat"><span>Total attempts</span><strong>' + Number(metrics.total || 0) + '</strong></div><div class="coverage-stat"><span>Average duration</span><strong>' + Math.round(Number(metrics.average_seconds || 0)) + 's</strong></div><div class="coverage-stat"><span>Repeated findings</span><strong>' + Number(metrics.repeated_findings || 0) + '</strong></div>';
+}
+
+function renderAnalytics() {
+  const metrics = dashboardData.metrics || {};
+  const runs = dashboardData.runs || [];
+  const findings = dashboardData.findings || [];
+  const node = $("analytics-content");
+  if (!node) return;
+  const rows = values => (values || []).length ? values.map(item => '<div class="coverage-stat"><span>' + escapeHtml(item.category || item.language || "Unknown") + '</span><strong>' + Number(item.count || 0) + '</strong></div>').join("") : '<p>No repair records are available for this metric.</p>';
+  const tests = runs.reduce((out, run) => {
+    const checks = Array.isArray(run.sandbox?.checks) ? run.sandbox.checks : [];
+    out.total += checks.length;
+    out.passed += checks.filter(check => ["passed", "pass", "ok"].includes(String(check.state || check.status || "").toLowerCase())).length;
+    out.failed += checks.filter(check => ["failed", "fail", "error"].includes(String(check.state || check.status || "").toLowerCase())).length;
+    out.notRun += checks.filter(check => ["not-run", "blocked", "not-requested"].includes(String(check.state || check.status || "").toLowerCase())).length;
+    return out;
+  }, { total: 0, passed: 0, failed: 0, notRun: 0 });
+  const runRows = runs.slice(0, 8).map(run => {
+    const summary = run.summary || {};
+    const sandbox = run.sandbox || {};
+    const testText = sandbox.state === "complete" ? (Array.isArray(sandbox.checks) ? sandbox.checks.length + " Docker test(s)" : "Docker checks complete") : (sandbox.state === "not-requested" ? "Docker tests not requested" : "Docker: " + (sandbox.state || "unknown"));
+    return '<div class="report-row"><span class="report-row-index">•</span><div class="report-row-title"><strong>' + escapeHtml(run.project_name || "Project review") + '</strong><span>' + escapeHtml(run.created_at ? new Date(run.created_at).toLocaleString() : "") + '</span></div><span class="report-row-count">' + Number(summary.knownAffected || 0) + ' vulnerabilities · ' + escapeHtml(testText) + '</span></div>';
+  }).join("");
+  node.innerHTML = '<div class="report-section"><h2>Security overview</h2><p>These values come from this account’s saved PostgreSQL scans and repair jobs.</p><div class="analytics-grid"><div class="coverage-stat"><span>Saved scans</span><strong>' + runs.length + '</strong></div><div class="coverage-stat"><span>Vulnerability matches</span><strong>' + findings.filter(item => item.findingType === "dependency").length + '</strong></div><div class="coverage-stat"><span>Source review candidates</span><strong>' + findings.filter(item => item.findingType === "source").length + '</strong></div><div class="coverage-stat"><span>Repair jobs</span><strong>' + Number(metrics.total || 0) + '</strong></div></div></div><div class="report-section"><h2>Repair results</h2><p>What happened to repair jobs created from this account.</p><div class="analytics-grid"><div class="coverage-stat"><span>Verification rate</span><strong>' + (Number(metrics.total || 0) ? Math.round(Number(metrics.successful || 0) / Number(metrics.total) * 100) : 0) + '%</strong></div><div class="coverage-stat"><span>Average repair time</span><strong>' + Math.round(Number(metrics.average_seconds || 0)) + 's</strong></div><div class="coverage-stat"><span>Verified</span><strong>' + Number(metrics.successful || 0) + '</strong></div><div class="coverage-stat"><span>Failed</span><strong>' + Number(metrics.failed || 0) + '</strong></div><div class="coverage-stat"><span>Needs review</span><strong>' + Number(metrics.review_required || 0) + '</strong></div><div class="coverage-stat"><span>Awaiting approval</span><strong>' + Number(metrics.awaiting_approval || 0) + '</strong></div></div><h3>By category</h3>' + rows(metrics.byCategory) + '<h3>By language</h3>' + rows(metrics.byLanguage) + '</div><div class="report-section"><h2>Test results</h2><p>These are the bounded Docker checks recorded by each scan. “Not requested” is different from “passed.”</p><div class="analytics-grid"><div class="coverage-stat"><span>Tests recorded</span><strong>' + tests.total + '</strong></div><div class="coverage-stat"><span>Passed</span><strong>' + tests.passed + '</strong></div><div class="coverage-stat"><span>Failed</span><strong>' + tests.failed + '</strong></div><div class="coverage-stat"><span>Not run or blocked</span><strong>' + tests.notRun + '</strong></div></div></div><div class="report-section"><h2>Recent scan results</h2>' + (runRows || '<p>No saved scans are available yet.</p>') + '</div>';
+}
+
+function renderSettings() {
+  const node = $("settings-content");
+  if (!node) return;
+  node.innerHTML = '<div class="report-section"><h2>Supported execution controls</h2><div class="coverage-stat"><span>Approval policy</span><strong>Required</strong></div><div class="coverage-stat"><span>Repair workspace</span><strong>Temporary and isolated</strong></div><div class="coverage-stat"><span>Verification</span><strong>Tests and security rescan</strong></div><div class="coverage-stat"><span>Docker</span><strong>' + escapeHtml($("docker-status")?.textContent || "Checking") + '</strong></div><div class="coverage-stat"><span>PostgreSQL</span><strong>' + escapeHtml($("postgres-status")?.textContent || "Checking") + '</strong></div><p>Secrets and provider credentials are not displayed. Settings shown here describe controls implemented by the backend.</p></div>';
+}
+
+async function refreshDashboard() {
+  if (!currentUser) return;
+  const response = await authorizedFetch("/api/dashboard");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Dashboard data could not be loaded.");
+  dashboardData = data;
+  renderOverview();
+  renderDashboardFindings();
+  renderRepairDashboard();
+  renderAnalytics();
+  renderSettings();
 }
 
 async function openLatestReport() {
@@ -1037,8 +1262,23 @@ document.querySelectorAll("[data-view]").forEach(button => {
     if (button.dataset.view === "reports") refreshReports().catch(error => {
       $("reports-list").innerHTML = '<div class="empty-reports"><strong>Saved reviews are unavailable.</strong><p>' + escapeHtml(error.message) + '</p></div>';
     });
+    if (["overview", "vulnerabilities", "repairs", "analytics", "settings"].includes(button.dataset.view)) refreshDashboard().catch(error => {
+      const target = $("view-" + button.dataset.view);
+      if (target) target.insertAdjacentHTML("beforeend", '<div class="form-error" role="alert">' + escapeHtml(error.message || "Dashboard data could not be loaded.") + '</div>');
+    });
   });
 });
+
+if ($("vulnerability-search")) $("vulnerability-search").addEventListener("input", renderDashboardFindings);
+if ($("vulnerability-severity")) $("vulnerability-severity").addEventListener("change", renderDashboardFindings);
+if ($("theme-select")) $("theme-select").addEventListener("change", event => applyTheme(event.target.value));
+if ($("auth-theme-select")) $("auth-theme-select").addEventListener("change", event => applyTheme(event.target.value));
+const systemThemeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+const updateSystemTheme = () => {
+  if (document.documentElement.dataset.themeMode === "system") applyTheme("system", false);
+};
+if (systemThemeMedia.addEventListener) systemThemeMedia.addEventListener("change", updateSystemTheme);
+else systemThemeMedia.addListener?.(updateSystemTheme);
 
 document.querySelectorAll("[data-source-tab]").forEach(button => button.addEventListener("click", () => setSourceMode(button.dataset.sourceTab)));
 $("choose-folder").addEventListener("click", chooseFolder);
@@ -1055,10 +1295,10 @@ $("provider-select").addEventListener("focusout", handleProviderSelection);
 $("provider-select").addEventListener("pointerup", () => queueMicrotask(handleProviderSelection));
 $("provider-select").addEventListener("keyup", () => queueMicrotask(handleProviderSelection));
 $("model-base").addEventListener("change", () => { rememberSettings(); refreshModels(); });
-$("model-select").addEventListener("change", rememberSettings);
-$("use-local-model").addEventListener("change", () => { updateProviderPresentation(); rememberSettings(); });
-$("check-osv").addEventListener("change", rememberSettings);
-$("run-docker-tests").addEventListener("change", rememberSettings);
+$("model-select").addEventListener("change", () => { rememberSettings(); updateHeaderModelName(); });
+$("use-local-model").addEventListener("change", () => { updateProviderPresentation(); saveSettingsImmediately(); });
+$("check-osv").addEventListener("change", saveSettingsImmediately);
+$("run-docker-tests").addEventListener("change", saveSettingsImmediately);
 $("audit-profile").addEventListener("change", rememberSettings);
 $("audit-budget").addEventListener("change", rememberSettings);
 $("audit-budget").addEventListener("input", rememberSettings);
@@ -1089,9 +1329,15 @@ $("auth-form").addEventListener("submit", async event => {
     const email = $("auth-email").value.trim();
     const password = $("auth-password").value;
     if (authMode === "create") {
+      if (password !== $("auth-confirm-password").value) {
+        setAuthMessage("Passwords do not match.", "error");
+        $("auth-confirm-password").focus();
+        return;
+      }
       await createAccount(email, password);
       setAuthMessage("Account created. Open the verification email Firebase sent, then sign in.", "success");
       $("auth-password").value = "";
+      $("auth-confirm-password").value = "";
     } else {
       await signIn(email, password);
       setAuthMessage("Signed in. Loading your private workspace…", "success");
@@ -1108,7 +1354,23 @@ $("sign-out").addEventListener("click", async () => {
   showSignedOutWorkspace("You have signed out.");
 });
 
+const profileButton = $("profile-button");
+const profilePanel = $("profile-panel");
+function setProfileMenu(open) {
+  if (!profileButton || !profilePanel) return;
+  profilePanel.classList.toggle("hidden", !open);
+  profileButton.setAttribute("aria-expanded", String(open));
+}
+profileButton?.addEventListener("click", event => {
+  event.stopPropagation();
+  setProfileMenu(profilePanel.classList.contains("hidden"));
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") setProfileMenu(false);
+});
+
 document.addEventListener("click", event => {
+  if (profilePanel && !event.target.closest(".profile-menu")) setProfileMenu(false);
   const download = event.target.closest("#download-report");
   if (download) { downloadMarkdown(); return; }
   const sarif = event.target.closest("#download-sarif");
@@ -1130,6 +1392,12 @@ document.addEventListener("click", event => {
   if (del) { deleteSavedReport(del.dataset.deleteReport); return; }
   const triageSave = event.target.closest("[data-triage-save]");
   if (triageSave) { saveFindingTriage(triageSave.dataset.triageSave, triageSave); }
+  const repairPropose = event.target.closest("[data-repair-finding]");
+  if (repairPropose) { proposeRepair(repairPropose.dataset.repairFinding, repairPropose); return; }
+  const repairApprove = event.target.closest("[data-repair-approve]");
+  if (repairApprove) { decideRepair(repairApprove.dataset.repairApprove, "approve"); return; }
+  const repairReject = event.target.closest("[data-repair-reject]");
+  if (repairReject) { decideRepair(repairReject.dataset.repairReject, "reject"); return; }
 });
 
 async function activateFirebaseUser(user) {
@@ -1171,6 +1439,8 @@ async function activateFirebaseUser(user) {
   if (postgresAvailable) {
     try { await refreshReports(); }
     catch (error) { renderReports(); }
+    try { await refreshDashboard(); }
+    catch (error) { /* The existing review workspace remains usable if dashboard data is unavailable. */ }
   } else renderReports();
   await modelsPromise;
   rememberSettings();

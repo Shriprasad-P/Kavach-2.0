@@ -120,3 +120,38 @@
   --tracking-display: -0.028em;
   --display-weight: 600;
 }
+
+/* The dark palette keeps the same cobalt identity while separating page, card,
+   and elevated surfaces for readable security data. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(20% 0.025 262);
+  --color-paper-2: oklch(15.5% 0.022 262);
+  --color-paper-3: oklch(24% 0.028 262);
+  --color-ink: oklch(94% 0.012 250);
+  --color-ink-2: oklch(82% 0.018 255);
+  --color-muted: oklch(68% 0.022 255);
+  --color-rule: oklch(31% 0.025 260);
+  --color-rule-2: oklch(42% 0.035 258);
+  --color-graphite: oklch(12% 0.02 262);
+  --color-graphite-2: oklch(17% 0.024 262);
+  --color-graphite-ink: oklch(95% 0.008 250);
+  --color-graphite-muted: oklch(70% 0.02 256);
+  --color-accent: oklch(67% 0.15 253);
+  --color-accent-2: oklch(76% 0.13 254);
+  --color-accent-wash: oklch(29% 0.055 258);
+  --color-accent-ink: oklch(13% 0.025 262);
+  --color-focus: oklch(78% 0.14 250);
+  --color-accent-deep: oklch(78% 0.14 250);
+  --color-accent-edge: oklch(72% 0.13 253);
+  --color-key-face: oklch(25% 0.028 262);
+  --color-key-edge: oklch(42% 0.035 258);
+  --color-error: oklch(76% 0.16 27);
+  --color-error-wash: oklch(28% 0.055 27);
+  --color-amber: oklch(82% 0.13 82);
+  --color-amber-wash: oklch(29% 0.055 82);
+  --color-success: oklch(76% 0.13 152);
+  --color-success-wash: oklch(27% 0.05 152);
+  --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.3);
+  --shadow-key: 0 2px 0 0 oklch(8% 0.02 262), 0 4px 8px -4px oklch(0% 0 0 / 0.5), inset 0 1px 0 oklch(100% 0 0 / 0.08);
+}

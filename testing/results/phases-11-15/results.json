@@ -1,0 +1,865 @@
+{
+  "environment": {
+    "multipass": "unavailable (command not installed)",
+    "docker": "available",
+    "postgres": "not required by the fixture runner"
+  },
+  "maxPasses": 3,
+  "maxRetries": 2,
+  "fixtures": [
+    {
+      "fixture": "01-vulnerable-dependency",
+      "expected": "PROPOSAL_READY",
+      "passes": [
+        {
+          "executionId": "509a5e60-eeb9-43f9-aecd-8004a6d4aa54",
+          "fixture": "01-vulnerable-dependency",
+          "pass": 1,
+          "startedAt": "2026-11-22T10:05:48.668Z",
+          "expected": "PROPOSAL_READY",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version",
+            "verdict": "confirmed"
+          },
+          "originalFinding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": true,
+            "status": "ELIGIBLE",
+            "reasons": [],
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": {
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "from_version": "4.17.20",
+            "to_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "max_attempts": 3,
+            "timeout_seconds": 120,
+            "affected_files": [
+              "package-lock.json"
+            ],
+            "changes": [
+              {
+                "operation": "upgrade_dependency",
+                "package": "lodash",
+                "from_version": "4.17.20",
+                "to_version": "4.17.21",
+                "files": [
+                  "package-lock.json"
+                ]
+              }
+            ],
+            "required_checks": [
+              "package-manager-and-lockfile-consistency",
+              "dependency-installation",
+              "existing-project-tests",
+              "osv-rescan",
+              "original-finding-resolved"
+            ],
+            "compatibility_risks": [
+              "The fixed version may change package behavior or transitive dependency resolution.",
+              "The lockfile must be regenerated and checked against the declared dependency constraint."
+            ],
+            "explanation": "Kavach found lodash at version 4.17.20, and the verified advisory evidence identifies 4.17.21 as the first supported fixed version above the installed version.",
+            "approval_required": true
+          },
+          "approval": {
+            "approved": true,
+            "approvedAt": "2026-11-22T10:05:48.721Z",
+            "approvalBoundary": "controlled test runner"
+          },
+          "execution": {
+            "status": "FAILED",
+            "patch": {
+              "path": "package.json",
+              "from": "{\n  \"name\": \"kavach-fixture-vulnerable-dependency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node --test\" },\n  \"dependencies\": { \"lodash\": \"4.17.20\" }\n}\n",
+              "to": "{\n  \"name\": \"kavach-fixture-vulnerable-dependency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n",
+              "diff": "diff --git a/.baseline/package.json b/package.json\nindex abb5ae4..e27f1fe 100644\n--- a/.baseline/package.json\n+++ b/package.json\n@@ -2,6 +2,10 @@\n   \"name\": \"kavach-fixture-vulnerable-dependency\",\n   \"version\": \"1.0.0\",\n   \"private\": true,\n-  \"scripts\": { \"test\": \"node --test\" },\n-  \"dependencies\": { \"lodash\": \"4.17.20\" }\n+  \"scripts\": {\n+    \"test\": \"node --test\"\n+  },\n+  \"dependencies\": {\n+    \"lodash\": \"4.17.21\"\n+  }\n }\n"
+            },
+            "checks": [
+              {
+                "name": "isolated-workspace",
+                "status": "passed",
+                "mandatory": true,
+                "actualResult": "2 files copied",
+                "evidenceLocation": "repair-attempt.checks[isolated-workspace]",
+                "detail": "2 files copied into a disposable workspace."
+              },
+              {
+                "name": "validated-dependency-patch",
+                "status": "passed",
+                "mandatory": true,
+                "actualResult": "lodash 4.17.20 -> 4.17.21",
+                "evidenceLocation": "repair-attempt.patch",
+                "detail": "lodash 4.17.20 → 4.17.21."
+              },
+              {
+                "name": "isolated-dependency-install-and-tests",
+                "status": "failed",
+                "exitCode": 1,
+                "detail": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal",
+                "sandbox": {
+                  "image": "node:22-alpine",
+                  "imageId": "sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
+                  "network": "none",
+                  "source": "temporary workspace",
+                  "rootFilesystem": "read-only",
+                  "writableWorkspace": true,
+                  "memoryMb": 768,
+                  "cpu": 1,
+                  "pids": 96,
+                  "wallSeconds": 120
+                },
+                "mandatory": true,
+                "actualResult": "failed",
+                "evidenceLocation": "repair-attempt.checks[isolated-dependency-install-and-tests]"
+              }
+            ],
+            "verification": {
+              "state": "failed",
+              "reason": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal"
+            },
+            "workspace": {
+              "sourceBytes": 669,
+              "files": [
+                "package-lock.json",
+                "package.json"
+              ]
+            }
+          },
+          "proposedPatch": {
+            "path": "package.json",
+            "from": "{\n  \"name\": \"kavach-fixture-vulnerable-dependency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node --test\" },\n  \"dependencies\": { \"lodash\": \"4.17.20\" }\n}\n",
+            "to": "{\n  \"name\": \"kavach-fixture-vulnerable-dependency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n",
+            "diff": "diff --git a/.baseline/package.json b/package.json\nindex abb5ae4..e27f1fe 100644\n--- a/.baseline/package.json\n+++ b/package.json\n@@ -2,6 +2,10 @@\n   \"name\": \"kavach-fixture-vulnerable-dependency\",\n   \"version\": \"1.0.0\",\n   \"private\": true,\n-  \"scripts\": { \"test\": \"node --test\" },\n-  \"dependencies\": { \"lodash\": \"4.17.20\" }\n+  \"scripts\": {\n+    \"test\": \"node --test\"\n+  },\n+  \"dependencies\": {\n+    \"lodash\": \"4.17.21\"\n+  }\n }\n"
+          },
+          "changedFiles": [
+            "package.json"
+          ],
+          "tests": {
+            "name": "isolated-dependency-install-and-tests",
+            "status": "failed",
+            "exitCode": 1,
+            "detail": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal",
+            "sandbox": {
+              "image": "node:22-alpine",
+              "imageId": "sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
+              "network": "none",
+              "source": "temporary workspace",
+              "rootFilesystem": "read-only",
+              "writableWorkspace": true,
+              "memoryMb": 768,
+              "cpu": 1,
+              "pids": 96,
+              "wallSeconds": 120
+            },
+            "mandatory": true,
+            "actualResult": "failed",
+            "evidenceLocation": "repair-attempt.checks[isolated-dependency-install-and-tests]"
+          },
+          "rescan": null,
+          "report": {
+            "status": "generated",
+            "bytes": 1176
+          },
+          "finalStatus": "FAILED",
+          "completedAt": "2026-11-22T10:05:54.554Z",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "fa5215e42e6d7a87672a439ba82929a90120ddf2ad57b7e100a431b1eb86dbd0",
+              "package-lock.json": "14c5ecd772a17eb4da9101130789b2b62bf15ecdfba4850a1a25b63917557910"
+            },
+            "after": {
+              "package.json": "fa5215e42e6d7a87672a439ba82929a90120ddf2ad57b7e100a431b1eb86dbd0",
+              "package-lock.json": "14c5ecd772a17eb4da9101130789b2b62bf15ecdfba4850a1a25b63917557910"
+            }
+          }
+        },
+        {
+          "executionId": "e592864f-dab3-4cec-9d54-558c894bb126",
+          "fixture": "01-vulnerable-dependency",
+          "pass": 2,
+          "startedAt": "2026-11-22T10:05:54.554Z",
+          "expected": "PROPOSAL_READY",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version",
+            "verdict": "confirmed"
+          },
+          "originalFinding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": true,
+            "status": "ELIGIBLE",
+            "reasons": [],
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": {
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "from_version": "4.17.20",
+            "to_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "max_attempts": 3,
+            "timeout_seconds": 120,
+            "affected_files": [
+              "package-lock.json"
+            ],
+            "changes": [
+              {
+                "operation": "upgrade_dependency",
+                "package": "lodash",
+                "from_version": "4.17.20",
+                "to_version": "4.17.21",
+                "files": [
+                  "package-lock.json"
+                ]
+              }
+            ],
+            "required_checks": [
+              "package-manager-and-lockfile-consistency",
+              "dependency-installation",
+              "existing-project-tests",
+              "osv-rescan",
+              "original-finding-resolved"
+            ],
+            "compatibility_risks": [
+              "The fixed version may change package behavior or transitive dependency resolution.",
+              "The lockfile must be regenerated and checked against the declared dependency constraint."
+            ],
+            "explanation": "Kavach found lodash at version 4.17.20, and the verified advisory evidence identifies 4.17.21 as the first supported fixed version above the installed version.",
+            "approval_required": true
+          },
+          "finalStatus": "NEEDS_DEVELOPER_REVIEW",
+          "reason": "The same patch was proposed again; duplicate application was blocked.",
+          "completedAt": "2026-11-22T10:05:54.604Z",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "fa5215e42e6d7a87672a439ba82929a90120ddf2ad57b7e100a431b1eb86dbd0",
+              "package-lock.json": "14c5ecd772a17eb4da9101130789b2b62bf15ecdfba4850a1a25b63917557910"
+            },
+            "after": {
+              "package.json": "fa5215e42e6d7a87672a439ba82929a90120ddf2ad57b7e100a431b1eb86dbd0",
+              "package-lock.json": "14c5ecd772a17eb4da9101130789b2b62bf15ecdfba4850a1a25b63917557910"
+            }
+          }
+        }
+      ],
+      "passCount": 2
+    },
+    {
+      "fixture": "02-no-fixed-version",
+      "expected": "NOT_ELIGIBLE",
+      "passes": [
+        {
+          "executionId": "9e3783b7-ef7f-4962-a4da-25b8d31a41db",
+          "fixture": "02-no-fixed-version",
+          "pass": 1,
+          "startedAt": "2026-11-22T10:05:54.607Z",
+          "expected": "NOT_ELIGIBLE",
+          "finding": {
+            "id": "OSV-CONTROLLED-NO-FIX",
+            "advisoryId": "OSV-CONTROLLED-NO-FIX",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [],
+            "severity": "HIGH",
+            "summary": "Controlled advisory without fixed-version evidence",
+            "verdict": "confirmed"
+          },
+          "originalFinding": {
+            "id": "OSV-CONTROLLED-NO-FIX",
+            "advisoryId": "OSV-CONTROLLED-NO-FIX",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [],
+            "severity": "HIGH",
+            "summary": "Controlled advisory without fixed-version evidence",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": false,
+            "status": "NOT_ELIGIBLE",
+            "reasons": [
+              "OSV did not provide a verified fixed version for this finding."
+            ],
+            "handler": null,
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": null,
+            "risk_class": "BLOCKED",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "OSV-CONTROLLED-NO-FIX",
+              "advisory_id": "OSV-CONTROLLED-NO-FIX",
+              "reference": ""
+            }
+          },
+          "proposal": null,
+          "finalStatus": "NOT_ELIGIBLE",
+          "completedAt": "2026-11-22T10:05:54.651Z",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "ec89e5c7cd2f1dc62bffc097c682b37bd3d633ea007f4e8ded2a83299e726935",
+              "package-lock.json": "33baf246356c334af32ff3a59cde644adbe33f5f73065a82625539b52c3694ff"
+            },
+            "after": {
+              "package.json": "ec89e5c7cd2f1dc62bffc097c682b37bd3d633ea007f4e8ded2a83299e726935",
+              "package-lock.json": "33baf246356c334af32ff3a59cde644adbe33f5f73065a82625539b52c3694ff"
+            }
+          }
+        }
+      ],
+      "passCount": 1
+    },
+    {
+      "fixture": "03-incompatible-constraint",
+      "expected": "NOT_ELIGIBLE",
+      "passes": [
+        {
+          "executionId": "a9dc1254-3567-4165-9d4e-515ae499a530",
+          "fixture": "03-incompatible-constraint",
+          "pass": 1,
+          "startedAt": "2026-11-22T10:05:54.652Z",
+          "expected": "NOT_ELIGIBLE",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version with range constraint",
+            "verdict": "confirmed"
+          },
+          "originalFinding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version with range constraint",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": false,
+            "status": "NOT_ELIGIBLE",
+            "reasons": [
+              "The first repair handler only accepts an exact package.json version so the dependency constraint can be proven."
+            ],
+            "handler": null,
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "risk_class": "BLOCKED",
+            "declared_spec": "^4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": null,
+          "finalStatus": "NOT_ELIGIBLE",
+          "completedAt": "2026-11-22T10:05:54.696Z",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "a438a1b5c8367401825d155121d558ee9e5f69f38b8a0f6b0288a1dc9ea9b9ac",
+              "package-lock.json": "ee06a94b5c488d2aacd9c7902f75fc1b9c52eea7873f6c31ad485ca5580a9f67"
+            },
+            "after": {
+              "package.json": "a438a1b5c8367401825d155121d558ee9e5f69f38b8a0f6b0288a1dc9ea9b9ac",
+              "package-lock.json": "ee06a94b5c488d2aacd9c7902f75fc1b9c52eea7873f6c31ad485ca5580a9f67"
+            }
+          }
+        }
+      ],
+      "passCount": 1
+    },
+    {
+      "fixture": "04-tests-fail",
+      "expected": "FAILED",
+      "passes": [
+        {
+          "executionId": "bc61c786-0646-4f58-a381-9a82099e6609",
+          "fixture": "04-tests-fail",
+          "pass": 1,
+          "startedAt": "2026-11-22T10:05:54.697Z",
+          "expected": "FAILED",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable dependency with intentionally failing tests",
+            "verdict": "confirmed"
+          },
+          "originalFinding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable dependency with intentionally failing tests",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": true,
+            "status": "ELIGIBLE",
+            "reasons": [],
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": {
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "from_version": "4.17.20",
+            "to_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "max_attempts": 3,
+            "timeout_seconds": 120,
+            "affected_files": [
+              "package-lock.json"
+            ],
+            "changes": [
+              {
+                "operation": "upgrade_dependency",
+                "package": "lodash",
+                "from_version": "4.17.20",
+                "to_version": "4.17.21",
+                "files": [
+                  "package-lock.json"
+                ]
+              }
+            ],
+            "required_checks": [
+              "package-manager-and-lockfile-consistency",
+              "dependency-installation",
+              "existing-project-tests",
+              "osv-rescan",
+              "original-finding-resolved"
+            ],
+            "compatibility_risks": [
+              "The fixed version may change package behavior or transitive dependency resolution.",
+              "The lockfile must be regenerated and checked against the declared dependency constraint."
+            ],
+            "explanation": "Kavach found lodash at version 4.17.20, and the verified advisory evidence identifies 4.17.21 as the first supported fixed version above the installed version.",
+            "approval_required": true
+          },
+          "approval": {
+            "approved": true,
+            "approvedAt": "2026-11-22T10:05:54.751Z",
+            "approvalBoundary": "controlled test runner"
+          },
+          "execution": {
+            "status": "FAILED",
+            "patch": {
+              "path": "package.json",
+              "from": "{\n  \"name\": \"kavach-fixture-tests-fail\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node -e \\\"process.exit(1)\\\"\" },\n  \"dependencies\": { \"lodash\": \"4.17.20\" }\n}\n",
+              "to": "{\n  \"name\": \"kavach-fixture-tests-fail\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node -e \\\"process.exit(1)\\\"\"\n  },\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n",
+              "diff": "diff --git a/.baseline/package.json b/package.json\nindex ad5c8cc..61b2271 100644\n--- a/.baseline/package.json\n+++ b/package.json\n@@ -2,6 +2,10 @@\n   \"name\": \"kavach-fixture-tests-fail\",\n   \"version\": \"1.0.0\",\n   \"private\": true,\n-  \"scripts\": { \"test\": \"node -e \\\"process.exit(1)\\\"\" },\n-  \"dependencies\": { \"lodash\": \"4.17.20\" }\n+  \"scripts\": {\n+    \"test\": \"node -e \\\"process.exit(1)\\\"\"\n+  },\n+  \"dependencies\": {\n+    \"lodash\": \"4.17.21\"\n+  }\n }\n"
+            },
+            "checks": [
+              {
+                "name": "isolated-workspace",
+                "status": "passed",
+                "mandatory": true,
+                "actualResult": "2 files copied",
+                "evidenceLocation": "repair-attempt.checks[isolated-workspace]",
+                "detail": "2 files copied into a disposable workspace."
+              },
+              {
+                "name": "validated-dependency-patch",
+                "status": "passed",
+                "mandatory": true,
+                "actualResult": "lodash 4.17.20 -> 4.17.21",
+                "evidenceLocation": "repair-attempt.patch",
+                "detail": "lodash 4.17.20 → 4.17.21."
+              },
+              {
+                "name": "isolated-dependency-install-and-tests",
+                "status": "failed",
+                "exitCode": 1,
+                "detail": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal",
+                "sandbox": {
+                  "image": "node:22-alpine",
+                  "imageId": "sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
+                  "network": "none",
+                  "source": "temporary workspace",
+                  "rootFilesystem": "read-only",
+                  "writableWorkspace": true,
+                  "memoryMb": 768,
+                  "cpu": 1,
+                  "pids": 96,
+                  "wallSeconds": 120
+                },
+                "mandatory": true,
+                "actualResult": "failed",
+                "evidenceLocation": "repair-attempt.checks[isolated-dependency-install-and-tests]"
+              }
+            ],
+            "verification": {
+              "state": "failed",
+              "reason": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal"
+            },
+            "workspace": {
+              "sourceBytes": 473,
+              "files": [
+                "package-lock.json",
+                "package.json"
+              ]
+            }
+          },
+          "proposedPatch": {
+            "path": "package.json",
+            "from": "{\n  \"name\": \"kavach-fixture-tests-fail\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node -e \\\"process.exit(1)\\\"\" },\n  \"dependencies\": { \"lodash\": \"4.17.20\" }\n}\n",
+            "to": "{\n  \"name\": \"kavach-fixture-tests-fail\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node -e \\\"process.exit(1)\\\"\"\n  },\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n",
+            "diff": "diff --git a/.baseline/package.json b/package.json\nindex ad5c8cc..61b2271 100644\n--- a/.baseline/package.json\n+++ b/package.json\n@@ -2,6 +2,10 @@\n   \"name\": \"kavach-fixture-tests-fail\",\n   \"version\": \"1.0.0\",\n   \"private\": true,\n-  \"scripts\": { \"test\": \"node -e \\\"process.exit(1)\\\"\" },\n-  \"dependencies\": { \"lodash\": \"4.17.20\" }\n+  \"scripts\": {\n+    \"test\": \"node -e \\\"process.exit(1)\\\"\"\n+  },\n+  \"dependencies\": {\n+    \"lodash\": \"4.17.21\"\n+  }\n }\n"
+          },
+          "changedFiles": [
+            "package.json"
+          ],
+          "tests": {
+            "name": "isolated-dependency-install-and-tests",
+            "status": "failed",
+            "exitCode": 1,
+            "detail": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal",
+            "sandbox": {
+              "image": "node:22-alpine",
+              "imageId": "sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
+              "network": "none",
+              "source": "temporary workspace",
+              "rootFilesystem": "read-only",
+              "writableWorkspace": true,
+              "memoryMb": 768,
+              "cpu": 1,
+              "pids": 96,
+              "wallSeconds": 120
+            },
+            "mandatory": true,
+            "actualResult": "failed",
+            "evidenceLocation": "repair-attempt.checks[isolated-dependency-install-and-tests]"
+          },
+          "rescan": null,
+          "report": {
+            "status": "generated",
+            "bytes": 1194
+          },
+          "finalStatus": "FAILED",
+          "completedAt": "2026-11-22T10:06:00.252Z",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "fc9e3237e0ad91ae203b04343d3576e34c8b7b8f1c925d738e0b867d0d92e069",
+              "package-lock.json": "75b577c8ee02b0fc8aee89b86bf7217ed2b44879e1be6c48565eba708c58df7c"
+            },
+            "after": {
+              "package.json": "fc9e3237e0ad91ae203b04343d3576e34c8b7b8f1c925d738e0b867d0d92e069",
+              "package-lock.json": "75b577c8ee02b0fc8aee89b86bf7217ed2b44879e1be6c48565eba708c58df7c"
+            }
+          }
+        },
+        {
+          "executionId": "4f260c79-439c-4a1c-8c46-04b898ceb1ec",
+          "fixture": "04-tests-fail",
+          "pass": 2,
+          "startedAt": "2026-11-22T10:06:00.252Z",
+          "expected": "FAILED",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable dependency with intentionally failing tests",
+            "verdict": "confirmed"
+          },
+          "originalFinding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable dependency with intentionally failing tests",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": true,
+            "status": "ELIGIBLE",
+            "reasons": [],
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": {
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "from_version": "4.17.20",
+            "to_version": "4.17.21",
+            "risk_class": "LOW RISK",
+            "max_attempts": 3,
+            "timeout_seconds": 120,
+            "affected_files": [
+              "package-lock.json"
+            ],
+            "changes": [
+              {
+                "operation": "upgrade_dependency",
+                "package": "lodash",
+                "from_version": "4.17.20",
+                "to_version": "4.17.21",
+                "files": [
+                  "package-lock.json"
+                ]
+              }
+            ],
+            "required_checks": [
+              "package-manager-and-lockfile-consistency",
+              "dependency-installation",
+              "existing-project-tests",
+              "osv-rescan",
+              "original-finding-resolved"
+            ],
+            "compatibility_risks": [
+              "The fixed version may change package behavior or transitive dependency resolution.",
+              "The lockfile must be regenerated and checked against the declared dependency constraint."
+            ],
+            "explanation": "Kavach found lodash at version 4.17.20, and the verified advisory evidence identifies 4.17.21 as the first supported fixed version above the installed version.",
+            "approval_required": true
+          },
+          "finalStatus": "NEEDS_DEVELOPER_REVIEW",
+          "reason": "The same patch was proposed again; duplicate application was blocked.",
+          "completedAt": "2026-11-22T10:06:00.317Z",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "fc9e3237e0ad91ae203b04343d3576e34c8b7b8f1c925d738e0b867d0d92e069",
+              "package-lock.json": "75b577c8ee02b0fc8aee89b86bf7217ed2b44879e1be6c48565eba708c58df7c"
+            },
+            "after": {
+              "package.json": "fc9e3237e0ad91ae203b04343d3576e34c8b7b8f1c925d738e0b867d0d92e069",
+              "package-lock.json": "75b577c8ee02b0fc8aee89b86bf7217ed2b44879e1be6c48565eba708c58df7c"
+            }
+          }
+        }
+      ],
+      "passCount": 2
+    },
+    {
+      "fixture": "05-already-fixed",
+      "expected": "NO_REPAIR_JOB",
+      "passes": [
+        {
+          "executionId": "02cd0dd1-2886-4a85-b172-0b342519a55e",
+          "fixture": "05-already-fixed",
+          "pass": 1,
+          "startedAt": "2026-11-22T10:06:00.320Z",
+          "expected": "NO_REPAIR_JOB",
+          "finding": null,
+          "finalStatus": "NO_REPAIR_JOB",
+          "reason": "The fixture has no targeted finding; no repair job was created.",
+          "sourceIntegrity": {
+            "unchanged": true,
+            "before": {
+              "package.json": "4efee7b9a8938557574c13da086841119d28a19a3cc5688bd0d47edf227a2d3a",
+              "package-lock.json": "bcbdb3b713aa0e35981c64050a48868a52a76280d203a55758c793300784811c"
+            },
+            "after": {
+              "package.json": "4efee7b9a8938557574c13da086841119d28a19a3cc5688bd0d47edf227a2d3a",
+              "package-lock.json": "bcbdb3b713aa0e35981c64050a48868a52a76280d203a55758c793300784811c"
+            }
+          }
+        }
+      ],
+      "passCount": 1
+    }
+  ],
+  "failureProbes": [
+    {
+      "name": "patch-generation-failure",
+      "status": "CAPTURED",
+      "evidence": "Python self-healing engine exited with code 1."
+    },
+    {
+      "name": "docker-failure",
+      "status": "CAPTURED",
+      "evidence": "docker: Error response from daemon: No such image: kavach-image-that-does-not-exist:latest  Run 'docker run --help' for more information "
+    },
+    {
+      "name": "test-failure",
+      "status": "CAPTURED",
+      "evidence": "docker exit code 17"
+    },
+    {
+      "name": "rescan-failure",
+      "status": "CAPTURED",
+      "evidence": "The project folder does not exist or cannot be opened."
+    },
+    {
+      "name": "report-generation-failure",
+      "status": "CAPTURED",
+      "evidence": "Python self-healing engine exited with code 1."
+    },
+    {
+      "name": "database-connection-failure",
+      "status": "CAPTURED",
+      "evidence": "{\"state\":\"offline\",\"message\":\"connect ECONNREFUSED 127.0.0.1:1\"} "
+    },
+    {
+      "name": "dependency-installation-failure",
+      "status": "SEE_FIXTURE_RESULT",
+      "evidence": "The vulnerable and intentional-test-failure fixtures record the real offline npm failure."
+    }
+  ],
+  "integrity": {
+    "before": {
+      "branch": "main",
+      "head": "d5f9a1c207366aeb72d60b0b5d32d2d702d11dce",
+      "status": "M .env.example\n M README.md\n M database.mjs\n M firebase-auth.mjs\n M package.json\n M public/app.js\n M public/index.html\n M public/styles.css\n M server.mjs\n?? Kavach_Complete_Text_For_Humanization.txt\n?? Kavach_Complete_Text_Humanized.txt\n?? Kavach_Project_Documentation.docx\n?? Kavach_Project_Documentation_Complete.docx\n?? Kavach_Project_Documentation_Complete_Final.docx\n?? Kavach_Project_Documentation_Draft.md\n?? Kavach_Project_Documentation_Humanized.md\n?? SELF_HEALING.md\n?? __pycache__/build_complete_kavach_doc.cpython-312.pyc\n?? __pycache__/build_kavach_doc.cpython-312.pyc\n?? a11y_complete.json\n?? a11y_complete_final.json\n?? a11y_complete_final_v2.json\n?? build_complete_kavach_doc.py\n?? build_kavach_doc.py\n?? docx_render_20261118/Kavach_Project_Documentation.pdf\n?? docx_render_20261118/contact-sheet.png\n?? docx_render_20261118/page-1.png\n?? docx_render_20261118/page-10.png\n?? docx_render_20261118/page-11.png\n?? docx_render_20261118/page-12.png\n?? docx_render_20261118/page-13.png\n?? docx_render_20261118/page-14.png\n?? docx_render_20261118/page-15.png\n?? docx_render_20261118/page-16.png\n?? docx_render_20261118/page-17.png\n?? docx_render_20261118/page-2.png\n?? docx_render_20261118/page-3.png\n?? docx_render_20261118/page-4.png\n?? docx_render_20261118/page-5.png\n?? docx_render_20261118/page-6.png\n?? docx_render_20261118/page-7.png\n?? docx_render_20261118/page-8.png\n?? docx_render_20261118/page-9.png\n?? docx_render_20261118_v2/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v2/contact-sheet.png\n?? docx_render_20261118_v2/page-1.png\n?? docx_render_20261118_v2/page-10.png\n?? docx_render_20261118_v2/page-11.png\n?? docx_render_20261118_v2/page-12.png\n?? docx_render_20261118_v2/page-13.png\n?? docx_render_20261118_v2/page-14.png\n?? docx_render_20261118_v2/page-15.png\n?? docx_render_20261118_v2/page-16.png\n?? docx_render_20261118_v2/page-17.png\n?? docx_render_20261118_v2/page-18.png\n?? docx_render_20261118_v2/page-19.png\n?? docx_render_20261118_v2/page-2.png\n?? docx_render_20261118_v2/page-20.png\n?? docx_render_20261118_v2/page-21.png\n?? docx_render_20261118_v2/page-22.png\n?? docx_render_20261118_v2/page-3.png\n?? docx_render_20261118_v2/page-4.png\n?? docx_render_20261118_v2/page-5.png\n?? docx_render_20261118_v2/page-6.png\n?? docx_render_20261118_v2/page-7.png\n?? docx_render_20261118_v2/page-8.png\n?? docx_render_20261118_v2/page-9.png\n?? docx_render_20261118_v3/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v3/page-1.png\n?? docx_render_20261118_v3/page-10.png\n?? docx_render_20261118_v3/page-11.png\n?? docx_render_20261118_v3/page-12.png\n?? docx_render_20261118_v3/page-13.png\n?? docx_render_20261118_v3/page-14.png\n?? docx_render_20261118_v3/page-15.png\n?? docx_render_20261118_v3/page-16.png\n?? docx_render_20261118_v3/page-17.png\n?? docx_render_20261118_v3/page-18.png\n?? docx_render_20261118_v3/page-19.png\n?? docx_render_20261118_v3/page-2.png\n?? docx_render_20261118_v3/page-20.png\n?? docx_render_20261118_v3/page-21.png\n?? docx_render_20261118_v3/page-22.png\n?? docx_render_20261118_v3/page-3.png\n?? docx_render_20261118_v3/page-4.png\n?? docx_render_20261118_v3/page-5.png\n?? docx_render_20261118_v3/page-6.png\n?? docx_render_20261118_v3/page-7.png\n?? docx_render_20261118_v3/page-8.png\n?? docx_render_20261118_v3/page-9.png\n?? docx_render_20261118_v4/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v4/contact-sheet.png\n?? docx_render_20261118_v4/page-1.png\n?? docx_render_20261118_v4/page-10.png\n?? docx_render_20261118_v4/page-11.png\n?? docx_render_20261118_v4/page-12.png\n?? docx_render_20261118_v4/page-13.png\n?? docx_render_20261118_v4/page-14.png\n?? docx_render_20261118_v4/page-15.png\n?? docx_render_20261118_v4/page-16.png\n?? docx_render_20261118_v4/page-17.png\n?? docx_render_20261118_v4/page-18.png\n?? docx_render_20261118_v4/page-19.png\n?? docx_render_20261118_v4/page-2.png\n?? docx_render_20261118_v4/page-20.png\n?? docx_render_20261118_v4/page-3.png\n?? docx_render_20261118_v4/page-4.png\n?? docx_render_20261118_v4/page-5.png\n?? docx_render_20261118_v4/page-6.png\n?? docx_render_20261118_v4/page-7.png\n?? docx_render_20261118_v4/page-8.png\n?? docx_render_20261118_v4/page-9.png\n?? docx_render_20261118_v5/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v5/page-1.png\n?? docx_render_20261118_v5/page-10.png\n?? docx_render_20261118_v5/page-11.png\n?? docx_render_20261118_v5/page-12.png\n?? docx_render_20261118_v5/page-13.png\n?? docx_render_20261118_v5/page-14.png\n?? docx_render_20261118_v5/page-15.png\n?? docx_render_20261118_v5/page-16.png\n?? docx_render_20261118_v5/page-17.png\n?? docx_render_20261118_v5/page-18.png\n?? docx_render_20261118_v5/page-19.png\n?? docx_render_20261118_v5/page-2.png\n?? docx_render_20261118_v5/page-20.png\n?? docx_render_20261118_v5/page-3.png\n?? docx_render_20261118_v5/page-4.png\n?? docx_render_20261118_v5/page-5.png\n?? docx_render_20261118_v5/page-6.png\n?? docx_render_20261118_v5/page-7.png\n?? docx_render_20261118_v5/page-8.png\n?? docx_render_20261118_v5/page-9.png\n?? docx_render_complete_20261118_v1/Kavach_Project_Documentation_Complete.pdf\n?? docx_render_complete_20261118_v1/contact-001-020.png\n?? docx_render_complete_20261118_v1/contact-021-040.png\n?? docx_render_complete_20261118_v1/contact-041-060.png\n?? docx_render_complete_20261118_v1/contact-061-080.png\n?? docx_render_complete_20261118_v1/contact-081-100.png\n?? docx_render_complete_20261118_v1/contact-101-120.png\n?? docx_render_complete_20261118_v1/contact-121-121.png\n?? docx_render_complete_20261118_v1/page-1.png\n?? docx_render_complete_20261118_v1/page-10.png\n?? docx_render_complete_20261118_v1/page-100.png\n?? docx_render_complete_20261118_v1/page-101.png\n?? docx_render_complete_20261118_v1/page-102.png\n?? docx_render_complete_20261118_v1/page-103.png\n?? docx_render_complete_20261118_v1/page-104.png\n?? docx_render_complete_20261118_v1/page-105.png\n?? docx_render_complete_20261118_v1/page-106.png\n?? docx_render_complete_20261118_v1/page-107.png\n?? docx_render_complete_20261118_v1/page-108.png\n?? docx_render_complete_20261118_v1/page-109.png\n?? docx_render_complete_20261118_v1/page-11.png\n?? docx_render_complete_20261118_v1/page-110.png\n?? docx_render_complete_20261118_v1/page-111.png\n?? docx_render_complete_20261118_v1/page-112.png\n?? docx_render_complete_20261118_v1/page-113.png\n?? docx_render_complete_20261118_v1/page-114.png\n?? docx_render_complete_20261118_v1/page-115.png\n?? docx_render_complete_20261118_v1/page-116.png\n?? docx_render_complete_20261118_v1/page-117.png\n?? docx_render_complete_20261118_v1/page-118.png\n?? docx_render_complete_20261118_v1/page-119.png\n?? docx_render_complete_20261118_v1/page-12.png\n?? docx_render_complete_20261118_v1/page-120.png\n?? docx_render_complete_20261118_v1/page-121.png\n?? docx_render_complete_20261118_v1/page-13.png\n?? docx_render_complete_20261118_v1/page-14.png\n?? docx_render_complete_20261118_v1/page-15.png\n?? docx_render_complete_20261118_v1/page-16.png\n?? docx_render_complete_20261118_v1/page-17.png\n?? docx_render_complete_20261118_v1/page-18.png\n?? docx_render_complete_20261118_v1/page-19.png\n?? docx_render_complete_20261118_v1/page-2.png\n?? docx_render_complete_20261118_v1/page-20.png\n?? docx_render_complete_20261118_v1/page-21.png\n?? docx_render_complete_20261118_v1/page-22.png\n?? docx_render_complete_20261118_v1/page-23.png\n?? docx_render_complete_20261118_v1/page-24.png\n?? docx_render_complete_20261118_v1/page-25.png\n?? docx_render_complete_20261118_v1/page-26.png\n?? docx_render_complete_20261118_v1/page-27.png\n?? docx_render_complete_20261118_v1/page-28.png\n?? docx_render_complete_20261118_v1/page-29.png\n?? docx_render_complete_20261118_v1/page-3.png\n?? docx_render_complete_20261118_v1/page-30.png\n?? docx_render_complete_20261118_v1/page-31.png\n?? docx_render_complete_20261118_v1/page-32.png\n?? docx_render_complete_20261118_v1/page-33.png\n?? docx_render_complete_20261118_v1/page-34.png\n?? docx_render_complete_20261118_v1/page-35.png\n?? docx_render_complete_20261118_v1/page-36.png\n?? docx_render_complete_"
+    },
+    "after": {
+      "branch": "main",
+      "head": "d5f9a1c207366aeb72d60b0b5d32d2d702d11dce",
+      "status": "M .env.example\n M README.md\n M database.mjs\n M firebase-auth.mjs\n M package.json\n M public/app.js\n M public/index.html\n M public/styles.css\n M server.mjs\n?? Kavach_Complete_Text_For_Humanization.txt\n?? Kavach_Complete_Text_Humanized.txt\n?? Kavach_Project_Documentation.docx\n?? Kavach_Project_Documentation_Complete.docx\n?? Kavach_Project_Documentation_Complete_Final.docx\n?? Kavach_Project_Documentation_Draft.md\n?? Kavach_Project_Documentation_Humanized.md\n?? SELF_HEALING.md\n?? __pycache__/build_complete_kavach_doc.cpython-312.pyc\n?? __pycache__/build_kavach_doc.cpython-312.pyc\n?? a11y_complete.json\n?? a11y_complete_final.json\n?? a11y_complete_final_v2.json\n?? build_complete_kavach_doc.py\n?? build_kavach_doc.py\n?? docx_render_20261118/Kavach_Project_Documentation.pdf\n?? docx_render_20261118/contact-sheet.png\n?? docx_render_20261118/page-1.png\n?? docx_render_20261118/page-10.png\n?? docx_render_20261118/page-11.png\n?? docx_render_20261118/page-12.png\n?? docx_render_20261118/page-13.png\n?? docx_render_20261118/page-14.png\n?? docx_render_20261118/page-15.png\n?? docx_render_20261118/page-16.png\n?? docx_render_20261118/page-17.png\n?? docx_render_20261118/page-2.png\n?? docx_render_20261118/page-3.png\n?? docx_render_20261118/page-4.png\n?? docx_render_20261118/page-5.png\n?? docx_render_20261118/page-6.png\n?? docx_render_20261118/page-7.png\n?? docx_render_20261118/page-8.png\n?? docx_render_20261118/page-9.png\n?? docx_render_20261118_v2/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v2/contact-sheet.png\n?? docx_render_20261118_v2/page-1.png\n?? docx_render_20261118_v2/page-10.png\n?? docx_render_20261118_v2/page-11.png\n?? docx_render_20261118_v2/page-12.png\n?? docx_render_20261118_v2/page-13.png\n?? docx_render_20261118_v2/page-14.png\n?? docx_render_20261118_v2/page-15.png\n?? docx_render_20261118_v2/page-16.png\n?? docx_render_20261118_v2/page-17.png\n?? docx_render_20261118_v2/page-18.png\n?? docx_render_20261118_v2/page-19.png\n?? docx_render_20261118_v2/page-2.png\n?? docx_render_20261118_v2/page-20.png\n?? docx_render_20261118_v2/page-21.png\n?? docx_render_20261118_v2/page-22.png\n?? docx_render_20261118_v2/page-3.png\n?? docx_render_20261118_v2/page-4.png\n?? docx_render_20261118_v2/page-5.png\n?? docx_render_20261118_v2/page-6.png\n?? docx_render_20261118_v2/page-7.png\n?? docx_render_20261118_v2/page-8.png\n?? docx_render_20261118_v2/page-9.png\n?? docx_render_20261118_v3/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v3/page-1.png\n?? docx_render_20261118_v3/page-10.png\n?? docx_render_20261118_v3/page-11.png\n?? docx_render_20261118_v3/page-12.png\n?? docx_render_20261118_v3/page-13.png\n?? docx_render_20261118_v3/page-14.png\n?? docx_render_20261118_v3/page-15.png\n?? docx_render_20261118_v3/page-16.png\n?? docx_render_20261118_v3/page-17.png\n?? docx_render_20261118_v3/page-18.png\n?? docx_render_20261118_v3/page-19.png\n?? docx_render_20261118_v3/page-2.png\n?? docx_render_20261118_v3/page-20.png\n?? docx_render_20261118_v3/page-21.png\n?? docx_render_20261118_v3/page-22.png\n?? docx_render_20261118_v3/page-3.png\n?? docx_render_20261118_v3/page-4.png\n?? docx_render_20261118_v3/page-5.png\n?? docx_render_20261118_v3/page-6.png\n?? docx_render_20261118_v3/page-7.png\n?? docx_render_20261118_v3/page-8.png\n?? docx_render_20261118_v3/page-9.png\n?? docx_render_20261118_v4/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v4/contact-sheet.png\n?? docx_render_20261118_v4/page-1.png\n?? docx_render_20261118_v4/page-10.png\n?? docx_render_20261118_v4/page-11.png\n?? docx_render_20261118_v4/page-12.png\n?? docx_render_20261118_v4/page-13.png\n?? docx_render_20261118_v4/page-14.png\n?? docx_render_20261118_v4/page-15.png\n?? docx_render_20261118_v4/page-16.png\n?? docx_render_20261118_v4/page-17.png\n?? docx_render_20261118_v4/page-18.png\n?? docx_render_20261118_v4/page-19.png\n?? docx_render_20261118_v4/page-2.png\n?? docx_render_20261118_v4/page-20.png\n?? docx_render_20261118_v4/page-3.png\n?? docx_render_20261118_v4/page-4.png\n?? docx_render_20261118_v4/page-5.png\n?? docx_render_20261118_v4/page-6.png\n?? docx_render_20261118_v4/page-7.png\n?? docx_render_20261118_v4/page-8.png\n?? docx_render_20261118_v4/page-9.png\n?? docx_render_20261118_v5/Kavach_Project_Documentation.pdf\n?? docx_render_20261118_v5/page-1.png\n?? docx_render_20261118_v5/page-10.png\n?? docx_render_20261118_v5/page-11.png\n?? docx_render_20261118_v5/page-12.png\n?? docx_render_20261118_v5/page-13.png\n?? docx_render_20261118_v5/page-14.png\n?? docx_render_20261118_v5/page-15.png\n?? docx_render_20261118_v5/page-16.png\n?? docx_render_20261118_v5/page-17.png\n?? docx_render_20261118_v5/page-18.png\n?? docx_render_20261118_v5/page-19.png\n?? docx_render_20261118_v5/page-2.png\n?? docx_render_20261118_v5/page-20.png\n?? docx_render_20261118_v5/page-3.png\n?? docx_render_20261118_v5/page-4.png\n?? docx_render_20261118_v5/page-5.png\n?? docx_render_20261118_v5/page-6.png\n?? docx_render_20261118_v5/page-7.png\n?? docx_render_20261118_v5/page-8.png\n?? docx_render_20261118_v5/page-9.png\n?? docx_render_complete_20261118_v1/Kavach_Project_Documentation_Complete.pdf\n?? docx_render_complete_20261118_v1/contact-001-020.png\n?? docx_render_complete_20261118_v1/contact-021-040.png\n?? docx_render_complete_20261118_v1/contact-041-060.png\n?? docx_render_complete_20261118_v1/contact-061-080.png\n?? docx_render_complete_20261118_v1/contact-081-100.png\n?? docx_render_complete_20261118_v1/contact-101-120.png\n?? docx_render_complete_20261118_v1/contact-121-121.png\n?? docx_render_complete_20261118_v1/page-1.png\n?? docx_render_complete_20261118_v1/page-10.png\n?? docx_render_complete_20261118_v1/page-100.png\n?? docx_render_complete_20261118_v1/page-101.png\n?? docx_render_complete_20261118_v1/page-102.png\n?? docx_render_complete_20261118_v1/page-103.png\n?? docx_render_complete_20261118_v1/page-104.png\n?? docx_render_complete_20261118_v1/page-105.png\n?? docx_render_complete_20261118_v1/page-106.png\n?? docx_render_complete_20261118_v1/page-107.png\n?? docx_render_complete_20261118_v1/page-108.png\n?? docx_render_complete_20261118_v1/page-109.png\n?? docx_render_complete_20261118_v1/page-11.png\n?? docx_render_complete_20261118_v1/page-110.png\n?? docx_render_complete_20261118_v1/page-111.png\n?? docx_render_complete_20261118_v1/page-112.png\n?? docx_render_complete_20261118_v1/page-113.png\n?? docx_render_complete_20261118_v1/page-114.png\n?? docx_render_complete_20261118_v1/page-115.png\n?? docx_render_complete_20261118_v1/page-116.png\n?? docx_render_complete_20261118_v1/page-117.png\n?? docx_render_complete_20261118_v1/page-118.png\n?? docx_render_complete_20261118_v1/page-119.png\n?? docx_render_complete_20261118_v1/page-12.png\n?? docx_render_complete_20261118_v1/page-120.png\n?? docx_render_complete_20261118_v1/page-121.png\n?? docx_render_complete_20261118_v1/page-13.png\n?? docx_render_complete_20261118_v1/page-14.png\n?? docx_render_complete_20261118_v1/page-15.png\n?? docx_render_complete_20261118_v1/page-16.png\n?? docx_render_complete_20261118_v1/page-17.png\n?? docx_render_complete_20261118_v1/page-18.png\n?? docx_render_complete_20261118_v1/page-19.png\n?? docx_render_complete_20261118_v1/page-2.png\n?? docx_render_complete_20261118_v1/page-20.png\n?? docx_render_complete_20261118_v1/page-21.png\n?? docx_render_complete_20261118_v1/page-22.png\n?? docx_render_complete_20261118_v1/page-23.png\n?? docx_render_complete_20261118_v1/page-24.png\n?? docx_render_complete_20261118_v1/page-25.png\n?? docx_render_complete_20261118_v1/page-26.png\n?? docx_render_complete_20261118_v1/page-27.png\n?? docx_render_complete_20261118_v1/page-28.png\n?? docx_render_complete_20261118_v1/page-29.png\n?? docx_render_complete_20261118_v1/page-3.png\n?? docx_render_complete_20261118_v1/page-30.png\n?? docx_render_complete_20261118_v1/page-31.png\n?? docx_render_complete_20261118_v1/page-32.png\n?? docx_render_complete_20261118_v1/page-33.png\n?? docx_render_complete_20261118_v1/page-34.png\n?? docx_render_complete_20261118_v1/page-35.png\n?? docx_render_complete_20261118_v1/page-36.png\n?? docx_render_complete_"
+    }
+  },
+  "generatedAt": "2026-11-22T10:06:00.610Z"
+}

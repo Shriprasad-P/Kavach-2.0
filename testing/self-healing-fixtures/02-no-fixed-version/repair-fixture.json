@@ -1,0 +1,16 @@
+{
+  "scenario": "no-fixed-version",
+  "finding": {
+    "id": "OSV-CONTROLLED-NO-FIX",
+    "advisoryId": "OSV-CONTROLLED-NO-FIX",
+    "ecosystem": "npm",
+    "package": "lodash",
+    "version": "4.17.20",
+    "manifest": "package-lock.json",
+    "fixedVersions": [],
+    "severity": "HIGH",
+    "summary": "Controlled advisory without fixed-version evidence",
+    "verdict": "confirmed"
+  },
+  "expected": "NOT_ELIGIBLE"
+}

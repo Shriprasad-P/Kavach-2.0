@@ -28,6 +28,7 @@ Kavach is a local-first, static and model-assisted application security review e
 - [Firebase Auth and Firestore](#firebase-auth-and-firestore)
 - [Headless CLI and GitHub Code Scanning](#headless-cli-and-github-code-scanning)
 - [Dependency Vulnerability Detection](#dependency-vulnerability-detection)
+- [Self-Healing Engine](#self-healing-engine)
 - [Report Outputs](#report-outputs)
 - [Incremental Scans](#incremental-scans)
 - [Paired-Fixture Benchmark Suite](#paired-fixture-benchmark-suite)
@@ -290,6 +291,10 @@ See GitHub's [SARIF upload guide](https://docs.github.com/en/code-security/how-t
 When OSV lookup is enabled, Kavach parses supported manifests and lockfiles, sends only package name, ecosystem, and exact version coordinates to `https://api.osv.dev`, and resolves returned advisory details. Queries are sent in batches of up to 100 dependencies. Advisory aliases are used to display CVE identifiers when OSV supplies them; otherwise the OSV advisory ID is retained. A source-file CVE mention is reported separately and is not treated as an affected dependency.
 
 Dependency severity is a broad OSV-derived label. Kavach first uses an advisory or ecosystem severity label and otherwise maps a numeric advisory score to `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL` using the thresholds in `server.mjs`. It does not calculate CVSS vectors, normalize CWE categories, or independently prove that a dependency is exploitable in the target project. `--fail-on` applies to exact OSV matches and confirmed source findings, not to deterministic source leads.
+
+## Self-Healing Engine
+
+Kavach includes a narrow, approval-gated self-healing workflow for confirmed OSV-backed npm dependency findings. It validates the finding and exact fixed version in a Python engine, optionally asks the selected existing model provider for a plain-English explanation, creates a disposable repair workspace, runs bounded Docker verification, rescans with Kavach, and stores the repair report in PostgreSQL. It does not modify or merge into the original repository. See [SELF_HEALING.md](SELF_HEALING.md) for the supported scope, routes, tests, and current limitations.
 
 ## Report Outputs
 

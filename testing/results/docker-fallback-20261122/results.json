@@ -1,0 +1,401 @@
+{
+  "environment": {
+    "multipass": "unavailable (command not installed)",
+    "docker": "available",
+    "postgres": "not required by the fixture runner"
+  },
+  "maxPasses": 3,
+  "maxRetries": 2,
+  "fixtures": [
+    {
+      "fixture": "01-vulnerable-dependency",
+      "expected": "PROPOSAL_READY",
+      "passes": [
+        {
+          "executionId": "9beb70e1-f30e-4242-b0c8-858419a00c81",
+          "fixture": "01-vulnerable-dependency",
+          "pass": 1,
+          "startedAt": "2026-11-22T09:30:04.643Z",
+          "expected": "PROPOSAL_READY",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": true,
+            "status": "ELIGIBLE",
+            "reasons": [],
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": {
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "from_version": "4.17.20",
+            "to_version": "4.17.21",
+            "affected_files": [
+              "package-lock.json"
+            ],
+            "changes": [
+              {
+                "operation": "upgrade_dependency",
+                "package": "lodash",
+                "from_version": "4.17.20",
+                "to_version": "4.17.21",
+                "files": [
+                  "package-lock.json"
+                ]
+              }
+            ],
+            "required_checks": [
+              "package-manager-and-lockfile-consistency",
+              "dependency-installation",
+              "existing-project-tests",
+              "osv-rescan",
+              "original-finding-resolved"
+            ],
+            "compatibility_risks": [
+              "The fixed version may change package behavior or transitive dependency resolution.",
+              "The lockfile must be regenerated and checked against the declared dependency constraint."
+            ],
+            "explanation": "Kavach found lodash at version 4.17.20, and the verified advisory evidence identifies 4.17.21 as the first supported fixed version above the installed version.",
+            "approval_required": true
+          },
+          "approval": {
+            "approved": true,
+            "approvedAt": "2026-11-22T09:30:04.697Z",
+            "approvalBoundary": "controlled test runner"
+          },
+          "execution": {
+            "status": "FAILED",
+            "patch": {
+              "path": "package.json",
+              "from": "{\n  \"name\": \"kavach-fixture-vulnerable-dependency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node --test\" },\n  \"dependencies\": { \"lodash\": \"4.17.20\" }\n}\n",
+              "to": "{\n  \"name\": \"kavach-fixture-vulnerable-dependency\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node --test\"\n  },\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n",
+              "diff": "diff --git a/.baseline/package.json b/package.json\nindex abb5ae4..e27f1fe 100644\n--- a/.baseline/package.json\n+++ b/package.json\n@@ -2,6 +2,10 @@\n   \"name\": \"kavach-fixture-vulnerable-dependency\",\n   \"version\": \"1.0.0\",\n   \"private\": true,\n-  \"scripts\": { \"test\": \"node --test\" },\n-  \"dependencies\": { \"lodash\": \"4.17.20\" }\n+  \"scripts\": {\n+    \"test\": \"node --test\"\n+  },\n+  \"dependencies\": {\n+    \"lodash\": \"4.17.21\"\n+  }\n }\n"
+            },
+            "checks": [
+              {
+                "name": "isolated-workspace",
+                "status": "passed",
+                "detail": "2 files copied into a disposable workspace."
+              },
+              {
+                "name": "validated-dependency-patch",
+                "status": "passed",
+                "detail": "lodash 4.17.20 → 4.17.21."
+              },
+              {
+                "name": "isolated-dependency-install-and-tests",
+                "status": "failed",
+                "exitCode": 1,
+                "detail": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal",
+                "sandbox": {
+                  "image": "node:22-alpine",
+                  "imageId": "sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
+                  "network": "none",
+                  "source": "temporary workspace",
+                  "rootFilesystem": "read-only",
+                  "writableWorkspace": true,
+                  "memoryMb": 768,
+                  "cpu": 1,
+                  "pids": 96,
+                  "wallSeconds": 120
+                }
+              }
+            ],
+            "verification": {
+              "state": "failed",
+              "reason": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal"
+            },
+            "workspace": {
+              "sourceBytes": 669,
+              "files": [
+                "package-lock.json",
+                "package.json"
+              ]
+            }
+          },
+          "finalStatus": "FAILED",
+          "completedAt": "2026-11-22T09:30:10.542Z"
+        }
+      ],
+      "passCount": 1
+    },
+    {
+      "fixture": "02-no-fixed-version",
+      "expected": "NOT_ELIGIBLE",
+      "passes": [
+        {
+          "executionId": "783ae847-bf46-4ac2-9ece-be524b1fc7b7",
+          "fixture": "02-no-fixed-version",
+          "pass": 1,
+          "startedAt": "2026-11-22T09:30:10.543Z",
+          "expected": "NOT_ELIGIBLE",
+          "finding": {
+            "id": "OSV-CONTROLLED-NO-FIX",
+            "advisoryId": "OSV-CONTROLLED-NO-FIX",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [],
+            "severity": "HIGH",
+            "summary": "Controlled advisory without fixed-version evidence",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": false,
+            "status": "NOT_ELIGIBLE",
+            "reasons": [
+              "OSV did not provide a verified fixed version for this finding."
+            ],
+            "handler": null,
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": null,
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "OSV-CONTROLLED-NO-FIX",
+              "advisory_id": "OSV-CONTROLLED-NO-FIX",
+              "reference": ""
+            }
+          },
+          "proposal": null,
+          "finalStatus": "NOT_ELIGIBLE",
+          "completedAt": "2026-11-22T09:30:10.615Z"
+        }
+      ],
+      "passCount": 1
+    },
+    {
+      "fixture": "03-incompatible-constraint",
+      "expected": "NOT_ELIGIBLE",
+      "passes": [
+        {
+          "executionId": "37cd33f9-2392-4dd2-af74-ef7c5764b0ab",
+          "fixture": "03-incompatible-constraint",
+          "pass": 1,
+          "startedAt": "2026-11-22T09:30:10.615Z",
+          "expected": "NOT_ELIGIBLE",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable lodash version with range constraint",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": false,
+            "status": "NOT_ELIGIBLE",
+            "reasons": [
+              "The first repair handler only accepts an exact package.json version so the dependency constraint can be proven."
+            ],
+            "handler": null,
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "declared_spec": "^4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": null,
+          "finalStatus": "NOT_ELIGIBLE",
+          "completedAt": "2026-11-22T09:30:10.664Z"
+        }
+      ],
+      "passCount": 1
+    },
+    {
+      "fixture": "04-tests-fail",
+      "expected": "FAILED",
+      "passes": [
+        {
+          "executionId": "98c58bbd-17ca-491f-aec4-080957bdb62a",
+          "fixture": "04-tests-fail",
+          "pass": 1,
+          "startedAt": "2026-11-22T09:30:10.664Z",
+          "expected": "FAILED",
+          "finding": {
+            "id": "CVE-2021-23337",
+            "advisoryId": "GHSA-35jh-r3h4-6jhm",
+            "ecosystem": "npm",
+            "package": "lodash",
+            "version": "4.17.20",
+            "manifest": "package-lock.json",
+            "fixedVersions": [
+              "4.17.21"
+            ],
+            "severity": "HIGH",
+            "summary": "Controlled vulnerable dependency with intentionally failing tests",
+            "verdict": "confirmed"
+          },
+          "eligibility": {
+            "eligible": true,
+            "status": "ELIGIBLE",
+            "reasons": [],
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "current_version": "4.17.20",
+            "fixed_version": "4.17.21",
+            "declared_spec": "4.17.20",
+            "manifests": [
+              "package-lock.json"
+            ],
+            "evidence": {
+              "finding_id": "CVE-2021-23337",
+              "advisory_id": "GHSA-35jh-r3h4-6jhm",
+              "reference": ""
+            }
+          },
+          "proposal": {
+            "handler": "npm-dependency-upgrade",
+            "package": "lodash",
+            "from_version": "4.17.20",
+            "to_version": "4.17.21",
+            "affected_files": [
+              "package-lock.json"
+            ],
+            "changes": [
+              {
+                "operation": "upgrade_dependency",
+                "package": "lodash",
+                "from_version": "4.17.20",
+                "to_version": "4.17.21",
+                "files": [
+                  "package-lock.json"
+                ]
+              }
+            ],
+            "required_checks": [
+              "package-manager-and-lockfile-consistency",
+              "dependency-installation",
+              "existing-project-tests",
+              "osv-rescan",
+              "original-finding-resolved"
+            ],
+            "compatibility_risks": [
+              "The fixed version may change package behavior or transitive dependency resolution.",
+              "The lockfile must be regenerated and checked against the declared dependency constraint."
+            ],
+            "explanation": "Kavach found lodash at version 4.17.20, and the verified advisory evidence identifies 4.17.21 as the first supported fixed version above the installed version.",
+            "approval_required": true
+          },
+          "approval": {
+            "approved": true,
+            "approvedAt": "2026-11-22T09:30:10.708Z",
+            "approvalBoundary": "controlled test runner"
+          },
+          "execution": {
+            "status": "FAILED",
+            "patch": {
+              "path": "package.json",
+              "from": "{\n  \"name\": \"kavach-fixture-tests-fail\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node -e \\\"process.exit(1)\\\"\" },\n  \"dependencies\": { \"lodash\": \"4.17.20\" }\n}\n",
+              "to": "{\n  \"name\": \"kavach-fixture-tests-fail\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"test\": \"node -e \\\"process.exit(1)\\\"\"\n  },\n  \"dependencies\": {\n    \"lodash\": \"4.17.21\"\n  }\n}\n",
+              "diff": "diff --git a/.baseline/package.json b/package.json\nindex ad5c8cc..61b2271 100644\n--- a/.baseline/package.json\n+++ b/package.json\n@@ -2,6 +2,10 @@\n   \"name\": \"kavach-fixture-tests-fail\",\n   \"version\": \"1.0.0\",\n   \"private\": true,\n-  \"scripts\": { \"test\": \"node -e \\\"process.exit(1)\\\"\" },\n-  \"dependencies\": { \"lodash\": \"4.17.20\" }\n+  \"scripts\": {\n+    \"test\": \"node -e \\\"process.exit(1)\\\"\"\n+  },\n+  \"dependencies\": {\n+    \"lodash\": \"4.17.21\"\n+  }\n }\n"
+            },
+            "checks": [
+              {
+                "name": "isolated-workspace",
+                "status": "passed",
+                "detail": "2 files copied into a disposable workspace."
+              },
+              {
+                "name": "validated-dependency-patch",
+                "status": "passed",
+                "detail": "lodash 4.17.20 → 4.17.21."
+              },
+              {
+                "name": "isolated-dependency-install-and-tests",
+                "status": "failed",
+                "exitCode": 1,
+                "detail": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal",
+                "sandbox": {
+                  "image": "node:22-alpine",
+                  "imageId": "sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
+                  "network": "none",
+                  "source": "temporary workspace",
+                  "rootFilesystem": "read-only",
+                  "writableWorkspace": true,
+                  "memoryMb": 768,
+                  "cpu": 1,
+                  "pids": 96,
+                  "wallSeconds": 120
+                }
+              }
+            ],
+            "verification": {
+              "state": "failed",
+              "reason": "npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/lodash failed: cache mode is 'only-if-cached' but no cached response is available.\nnpm error Log files were not written due to an error writing to the directory: /.npm/_logs\nnpm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal"
+            },
+            "workspace": {
+              "sourceBytes": 473,
+              "files": [
+                "package-lock.json",
+                "package.json"
+              ]
+            }
+          },
+          "finalStatus": "FAILED",
+          "completedAt": "2026-11-22T09:30:16.227Z"
+        }
+      ],
+      "passCount": 1
+    },
+    {
+      "fixture": "05-already-fixed",
+      "expected": "NO_REPAIR_JOB",
+      "passes": [
+        {
+          "executionId": "8e4d0a40-52ef-4c39-a6cc-824252cc21cc",
+          "fixture": "05-already-fixed",
+          "pass": 1,
+          "startedAt": "2026-11-22T09:30:16.227Z",
+          "expected": "NO_REPAIR_JOB",
+          "finding": null,
+          "finalStatus": "NO_REPAIR_JOB",
+          "reason": "The fixture has no targeted finding; no repair job was created."
+        }
+      ],
+      "passCount": 1
+    }
+  ],
+  "generatedAt": "2026-11-22T09:30:16.227Z"
+}

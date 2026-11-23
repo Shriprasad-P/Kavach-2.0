@@ -1,0 +1,16 @@
+{
+  "scenario": "incompatible-constraint",
+  "finding": {
+    "id": "CVE-2021-23337",
+    "advisoryId": "GHSA-35jh-r3h4-6jhm",
+    "ecosystem": "npm",
+    "package": "lodash",
+    "version": "4.17.20",
+    "manifest": "package-lock.json",
+    "fixedVersions": ["4.17.21"],
+    "severity": "HIGH",
+    "summary": "Controlled vulnerable lodash version with range constraint",
+    "verdict": "confirmed"
+  },
+  "expected": "NOT_ELIGIBLE"
+}
