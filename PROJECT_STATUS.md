@@ -50,6 +50,8 @@ New features remain disabled by default.
 
 Multipass verification on 2026-11-24 is BLOCKED BY ENVIRONMENT. Multipass `1.17.2+mac` and QEMU were available, but the requested Ubuntu 24.04 ARM64 VM failed image hash verification before creation. No VM security or repair test result is claimed; `multipass list` confirmed no instance remained.
 
+The launch was repeated and failed with the same expected hash but a different actual digest. This was recorded as a repeatable image-integrity blocker; the Multipass cache was not deleted automatically.
+
 ADK bridge continuation:
 
 - Added an opt-in local ADK-compatible workflow boundary for detection analysis, validated attack paths and fix proposals.
