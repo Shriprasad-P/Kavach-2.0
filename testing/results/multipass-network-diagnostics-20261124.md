@@ -42,3 +42,14 @@ No files were found at either:
 ```
 
 No privileged commands, daemon unload/load operations, cache deletion, driver changes, or verification bypasses were performed.
+
+## Authorized recovery attempt
+
+The exact plist existed and `multipass list` returned `No instances found.` The exact network-cache directory was absent, so deletion was not needed. The command runner rejected the combined deletion command before execution because it contained a recursive removal operation; a second attempt omitted deletion. macOS then returned:
+
+```text
+sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper
+sudo: a password is required
+```
+
+Therefore daemon unload/reload, metadata refresh after recovery, and the post-recovery launch were not executed. No host or Multipass data was changed.
