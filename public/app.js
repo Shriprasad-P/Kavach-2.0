@@ -425,6 +425,8 @@ function rememberSettings() {
   localStorage.setItem("fieldnote-model-base", $("model-base").value);
   localStorage.setItem("fieldnote-model", $("model-select").value || "");
   localStorage.setItem("fieldnote-use-model", String($("use-local-model").checked));
+  localStorage.setItem("fieldnote-adk-assisted-repair", String($("adk-assisted-repair")?.checked === true));
+  localStorage.setItem("fieldnote-adk-cloud-consent", String($("adk-cloud-consent")?.checked === true));
   localStorage.setItem("fieldnote-check-osv", String($("check-osv").checked));
   localStorage.setItem("fieldnote-run-docker", String($("run-docker-tests").checked));
   localStorage.setItem("fieldnote-audit-profile", $("audit-profile").value);
@@ -449,6 +451,10 @@ function loadSettings() {
   $("model-base").value = localStorage.getItem("fieldnote-model-base") || modelBaseDefault(getProvider());
   const useModel = localStorage.getItem("fieldnote-use-model");
   if (useModel === "false") $("use-local-model").checked = false;
+  const adkAssistedRepair = localStorage.getItem("fieldnote-adk-assisted-repair");
+  if (adkAssistedRepair === "true") $("adk-assisted-repair").checked = true;
+  const adkCloudConsent = localStorage.getItem("fieldnote-adk-cloud-consent");
+  if (adkCloudConsent === "true") $("adk-cloud-consent").checked = true;
   const checkOsv = localStorage.getItem("fieldnote-check-osv");
   if (checkOsv === "false") $("check-osv").checked = false;
   const runDocker = localStorage.getItem("fieldnote-run-docker");
@@ -1355,6 +1361,8 @@ $("provider-select").addEventListener("keyup", () => queueMicrotask(handleProvid
 $("model-base").addEventListener("change", () => { rememberSettings(); refreshModels(); });
 $("model-select").addEventListener("change", () => { rememberSettings(); updateHeaderModelName(); });
 $("use-local-model").addEventListener("change", () => { updateProviderPresentation(); saveSettingsImmediately(); });
+$("adk-assisted-repair").addEventListener("change", saveSettingsImmediately);
+$("adk-cloud-consent").addEventListener("change", saveSettingsImmediately);
 $("check-osv").addEventListener("change", saveSettingsImmediately);
 $("run-docker-tests").addEventListener("change", saveSettingsImmediately);
 $("audit-profile").addEventListener("change", rememberSettings);
