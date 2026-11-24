@@ -59,3 +59,13 @@ Phase 5 remains `IN_PROGRESS` until the environment-dependent Multipass, authent
 - Cleanup and integrity: PASSED. The script removed the VM after the final run; `multipass list` returned `No instances found`. Host `git diff --check` passed and the original repository was not mounted or modified by the VM run.
 
 The VM, image, resource, isolation and cleanup checks are verified. The full in-VM Kavach suite remains FAILED until the VM test environment provides the project's required Node.js 22+ runtime and the resulting suite is rerun.
+
+## Multipass runtime correction — 2026-11-24
+
+- The VM harness now installs the pinned official Node.js `v22.14.0` ARM64 tarball and verifies it against Node.js's official `SHASUMS256.txt`. The host Node.js installation is untouched.
+- Runtime evidence: Node `v22.14.0`, npm `10.9.2`, `process.arch=arm64`, and the `>=22` requirement satisfied.
+- Python self-healing tests: 15 passed. Deterministic benchmark: passed. Repeated self-healing runner completed with recorded non-success statuses where infrastructure or eligibility prevented repair.
+- Node suite: 124 tests executed, 121 passed and 3 failed. The failures are application-level source-repair expectation mismatches: two expected `VERIFIED`/`FAILED` statuses returned `NEEDS_DEVELOPER_REVIEW`, and one expected `unresolved` returned `incomplete`.
+- VM cleanup and host repository protection passed. Detailed evidence: `testing/results/multipass-node22-final2-20261124.md` and the archived logs in `testing/results/multipass-node22-final2-20261124/multipass-evidence.tar.gz`.
+
+Multipass infrastructure verification is PASSED, but Phase 5 remains `IN_PROGRESS`; the complete Kavach suite is not release-clean because three application tests fail under the correct runtime.

@@ -46,3 +46,11 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - Guest architecture/resources/isolation: PASSED (`aarch64`, 2 CPUs, ~4 GiB RAM, ~20 GiB disk, no host mount).
 - Actual `testing/multipass/run.sh`: FAILED honestly with 104 Node tests, 96 passed and 8 failed. The principal blocker is Ubuntu's Node.js 18 versus the project's Node.js >=22 requirement; Firebase/Jose compatibility errors were observed.
 - VM cleanup: PASSED; no Multipass instances remained. The host repository remained unmounted and `git diff --check` passed.
+
+### Multipass Node.js 22 correction
+
+- The VM now installs official Node.js `v22.14.0` ARM64 with SHA256 manifest verification; host Node.js is not changed.
+- Runtime: Node `v22.14.0`, npm `10.9.2`, architecture `arm64`, requirement satisfied.
+- Python suite: 15 passed. Node suite: 124 total, 121 passed, 3 failed. Deterministic benchmark passed. Self-healing pass runner completed and preserved its non-success statuses.
+- The three Node failures are in `tests/source-repair.test.mjs` and concern returned statuses (`NEEDS_DEVELOPER_REVIEW` versus expected `VERIFIED`/`FAILED`, and `incomplete` versus expected `unresolved`). They are not runtime failures.
+- VM cleanup passed; no instances remained.

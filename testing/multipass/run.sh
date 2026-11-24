@@ -10,7 +10,8 @@ cleanup() {
   local code=$?
   mkdir -p "$RESULT_DIR"
   if multipass info "$VM_NAME" >/dev/null 2>&1; then
-    multipass transfer "$VM_NAME:/home/ubuntu/kavach-project/testing/results/multipass" "$RESULT_DIR/" >/dev/null 2>&1 || true
+    multipass exec "$VM_NAME" -- bash -lc 'tar -czf /home/ubuntu/multipass-evidence.tar.gz -C /home/ubuntu/kavach-project testing/results/multipass' >/dev/null 2>&1 || true
+    multipass transfer "$VM_NAME:/home/ubuntu/multipass-evidence.tar.gz" "$RESULT_DIR/" >/dev/null 2>&1 || true
   fi
   if [[ "$CREATED_VM" == "1" && "${KAVACH_MULTIPASS_RETAIN:-false}" != "true" ]]; then
     multipass stop "$VM_NAME" >/dev/null 2>&1 || true
@@ -43,8 +44,19 @@ COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" \
 multipass transfer "$ARCHIVE" "$VM_NAME:/home/ubuntu/kavach-self-healing.tar.gz"
 multipass exec "$VM_NAME" -- bash -lc '
   set -euo pipefail
+  NODE_VERSION="22.14.0"
+  NODE_ARCH="arm64"
   sudo apt-get update
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl git jq nodejs npm python3 python3-venv docker.io
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl git jq python3 python3-venv docker.io xz-utils
+  curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"
+  curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt"
+  grep "  node-v${NODE_VERSION}-linux-${NODE_ARCH}\\.tar\\.xz$" SHASUMS256.txt | sha256sum -c -
+  sudo tar -xJf "node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -C /opt
+  sudo ln -sfn "/opt/node-v${NODE_VERSION}-linux-${NODE_ARCH}" /opt/kavach-node
+  export PATH="/opt/kavach-node/bin:$PATH"
+  node --version
+  npm --version
+  node -p process.arch
   sudo systemctl enable --now docker
   sudo usermod -aG docker ubuntu
   rm -rf /home/ubuntu/kavach-project
@@ -52,9 +64,27 @@ multipass exec "$VM_NAME" -- bash -lc '
   tar -xzf /home/ubuntu/kavach-self-healing.tar.gz -C /home/ubuntu/kavach-project
   cd /home/ubuntu/kavach-project
   npm ci --ignore-scripts
-  python3 -m unittest discover -s self_healing -p "test_*.py"
-  npm test
-  sg docker -c "node testing/run-self-healing-passes.mjs --passes 3 --max-retries 2 --output testing/results/multipass"
+  mkdir -p testing/results/multipass
+  {
+    echo "node=$(node --version)"
+    echo "npm=$(npm --version)"
+    echo "arch=$(node -p process.arch)"
+    echo "node_requirement=>=22"
+  } > testing/results/multipass/runtime.txt
+  set +e
+  python3 -m unittest discover -s self_healing -p "test_*.py" 2>&1 | tee testing/results/multipass/python.log
+  PYTHON_RC=${PIPESTATUS[0]}
+  npm test 2>&1 | tee testing/results/multipass/node.log
+  NODE_RC=${PIPESTATUS[0]}
+  npm run benchmark:deterministic 2>&1 | tee testing/results/multipass/benchmark.log
+  BENCHMARK_RC=${PIPESTATUS[0]}
+  sg docker -c "node testing/run-self-healing-passes.mjs --passes 3 --max-retries 2 --output testing/results/multipass" 2>&1 | tee testing/results/multipass/passes.log
+  PASSES_RC=${PIPESTATUS[0]}
+  set -e
+  printf "python=%s\\nnode=%s\\nbenchmark=%s\\npasses=%s\\n" "$PYTHON_RC" "$NODE_RC" "$BENCHMARK_RC" "$PASSES_RC" > testing/results/multipass/exit-codes.txt
+  if [[ "$PYTHON_RC" -ne 0 || "$NODE_RC" -ne 0 || "$BENCHMARK_RC" -ne 0 || "$PASSES_RC" -ne 0 ]]; then
+    exit 1
+  fi
 '
 
 echo "Multipass tests completed in $VM_NAME. Evidence copied to $RESULT_DIR."
