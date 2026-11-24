@@ -4,6 +4,9 @@ set -euo pipefail
 VM_NAME="${KAVACH_MULTIPASS_VM:-kavach-security-test}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ARCHIVE="$(mktemp -t kavach-self-healing.XXXXXX.tar.gz)"
+IMAGE_ARCHIVE="$(mktemp -t kavach-node-image.XXXXXX.tar)"
+DOCKER_IMAGE="${KAVACH_DOCKER_IMAGE:-node:22-alpine}"
+PINNED_DOCKER_IMAGE_ID="${KAVACH_MULTIPASS_DOCKER_IMAGE_ID:-sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202}"
 CREATED_VM=0
 RESULT_DIR="${KAVACH_MULTIPASS_RESULT_DIR:-$PROJECT_ROOT/testing/results/multipass-$(date -u +%Y%m%dT%H%M%SZ)}"
 cleanup() {
@@ -18,6 +21,7 @@ cleanup() {
     multipass delete --purge "$VM_NAME" >/dev/null 2>&1 || true
   fi
   rm -f "$ARCHIVE"
+  rm -f "$IMAGE_ARCHIVE"
   exit "$code"
 }
 trap cleanup EXIT
@@ -32,6 +36,17 @@ if ! multipass info "$VM_NAME" >/dev/null 2>&1; then
   CREATED_VM=1
 fi
 
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Host Docker is required to transfer the approved pinned image into the isolated VM." >&2
+  exit 2
+fi
+HOST_IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$DOCKER_IMAGE" 2>/dev/null || true)"
+if [[ "$HOST_IMAGE_ID" != "$PINNED_DOCKER_IMAGE_ID" ]]; then
+  echo "The host does not contain the approved Docker image $DOCKER_IMAGE with ID $PINNED_DOCKER_IMAGE_ID (found ${HOST_IMAGE_ID:-missing})." >&2
+  exit 2
+fi
+docker save --output "$IMAGE_ARCHIVE" "$DOCKER_IMAGE"
+
 COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" \
   --exclude='./node_modules' \
   --exclude='./.git' \
@@ -42,7 +57,8 @@ COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" \
   package.json package-lock.json *.mjs benchmarks public self_healing migrations tests testing vendor
 
 multipass transfer "$ARCHIVE" "$VM_NAME:/home/ubuntu/kavach-self-healing.tar.gz"
-multipass exec "$VM_NAME" -- bash -lc '
+multipass transfer "$IMAGE_ARCHIVE" "$VM_NAME:/home/ubuntu/kavach-node-image.tar"
+multipass exec "$VM_NAME" -- env "DOCKER_IMAGE=$DOCKER_IMAGE" "PINNED_DOCKER_IMAGE_ID=$PINNED_DOCKER_IMAGE_ID" bash -lc '
   set -euo pipefail
   NODE_VERSION="22.14.0"
   NODE_ARCH="arm64"
@@ -59,6 +75,9 @@ multipass exec "$VM_NAME" -- bash -lc '
   node -p process.arch
   sudo systemctl enable --now docker
   sudo usermod -aG docker ubuntu
+  sudo docker load --input /home/ubuntu/kavach-node-image.tar >/tmp/kavach-docker-load.log
+  LOADED_IMAGE_ID="$(sudo docker image inspect --format "{{.Id}}" "${DOCKER_IMAGE:-node:22-alpine}")"
+  test "$LOADED_IMAGE_ID" = "${PINNED_DOCKER_IMAGE_ID}"
   rm -rf /home/ubuntu/kavach-project
   mkdir -p /home/ubuntu/kavach-project
   tar -xzf /home/ubuntu/kavach-self-healing.tar.gz -C /home/ubuntu/kavach-project
@@ -74,9 +93,9 @@ multipass exec "$VM_NAME" -- bash -lc '
   set +e
   python3 -m unittest discover -s self_healing -p "test_*.py" 2>&1 | tee testing/results/multipass/python.log
   PYTHON_RC=${PIPESTATUS[0]}
-  npm test 2>&1 | tee testing/results/multipass/node.log
+  sg docker -c "npm test" 2>&1 | tee testing/results/multipass/node.log
   NODE_RC=${PIPESTATUS[0]}
-  npm run benchmark:deterministic 2>&1 | tee testing/results/multipass/benchmark.log
+  sg docker -c "npm run benchmark:deterministic" 2>&1 | tee testing/results/multipass/benchmark.log
   BENCHMARK_RC=${PIPESTATUS[0]}
   sg docker -c "node testing/run-self-healing-passes.mjs --passes 3 --max-retries 2 --output testing/results/multipass" 2>&1 | tee testing/results/multipass/passes.log
   PASSES_RC=${PIPESTATUS[0]}

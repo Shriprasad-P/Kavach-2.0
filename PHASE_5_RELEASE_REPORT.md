@@ -69,3 +69,14 @@ The VM, image, resource, isolation and cleanup checks are verified. The full in-
 - VM cleanup and host repository protection passed. Detailed evidence: `testing/results/multipass-node22-final2-20261124.md` and the archived logs in `testing/results/multipass-node22-final2-20261124/multipass-evidence.tar.gz`.
 
 Multipass infrastructure verification is PASSED, but Phase 5 remains `IN_PROGRESS`; the complete Kavach suite is not release-clean because three application tests fail under the correct runtime.
+
+## Multipass Docker image verification — 2026-11-24
+
+- The previous three failures were first confirmed as a missing local `node:22-alpine` image, not a VM boot, Docker daemon or ARM64 mismatch.
+- The host contained the previously approved image with content ID `sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202`. The current registry tag resolved to a different digest (`sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a`), so it was not substituted.
+- `testing/multipass/run.sh` now transfers the approved local image archive, loads it in the VM, verifies the exact content ID, and runs Node tests through the VM Docker group. No automatic image pull or security relaxation was added.
+- Docker daemon: PASSED. Docker architecture: `arm64`. Approved image load and digest verification: PASSED.
+- Full VM Node suite: 124 executed, 122 passed, 2 failed. Test 57 now passes. Tests 55 (`source repair executes only in the isolated Docker workspace`) and 59 (`source repair does not verify when the security rescan is unresolved`) still fail because the isolated source-test container returns a failed test result before the expected verification branch.
+- Python self-healing tests: 15/15 passed. Deterministic benchmark: passed. Repeated passes: executed with recorded non-success statuses; no false success was reported.
+- VM cleanup: PASSED; `multipass list` returned `No instances found.` Host source integrity remained unchanged apart from generated evidence and the harness edit.
+- Result: Docker image availability is resolved, but complete Multipass verification remains `IN_PROGRESS` pending investigation of the two remaining source-repair test failures. Evidence is preserved under `testing/results/multipass-20261124T173446Z/`.
