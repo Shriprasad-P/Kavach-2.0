@@ -1,6 +1,6 @@
 # Kavach ADK setup
 
-ADK is optional and disabled by default.
+ADK self-repair is enabled by default at the application level, but it remains unavailable until its dependency and provider are ready. Set either feature flag to `false` to disable it explicitly.
 
 Create a virtual environment and install the pinned dependency:
 
@@ -9,13 +9,13 @@ python3 -m venv .venv-adk
 .venv-adk/bin/pip install -r requirements-adk.txt
 ```
 
-Set `KAVACH_ADK_BRIDGE=true` and `KAVACH_AI_FIX_AGENT=true` in the server environment, then restart Kavach. Open Settings → ADK configuration and recheck the status.
+The application defaults `KAVACH_ADK_BRIDGE` and `KAVACH_AI_FIX_AGENT` to enabled when they are unset. You can explicitly set either value to `false` and restart Kavach to disable it. Open Settings → ADK configuration and recheck the status.
 
 When using the isolated environment above, set `KAVACH_PYTHON=.venv-adk/bin/python` so the backend diagnostics check the installed ADK package rather than the system Python.
 
 Select the provider and model in New review, enable Use ADK self-repair agents, and run a scan. Cloud providers require their existing sign-in or credentials and explicit per-review cloud consent. Never commit keys. The dashboard never displays secrets or changes `.env` automatically. Applying a repair remains approval-gated and isolated.
 
-The New Review toggle is saved locally with the other review preferences, but it does not enable the backend bridge. The server must still be started with both flags enabled. Settings → ADK configuration reports whether the pinned dependency, bridge flag, provider and model are ready. If the toggle is enabled while the bridge is disabled, Kavach shows the setup requirement instead of attempting an analysis.
+The New Review toggle is on by default and saved locally with the other review preferences. Settings → ADK configuration reports whether the pinned dependency, bridge flag, provider and model are ready. If a provider is unavailable, Kavach shows the setup requirement instead of claiming that an analysis ran.
 
 The bridge runs three bounded stages: Detection Analysis, Attack Path, and—only for “Propose fix”—Fix Generation. It receives only validated finding evidence and selected source files. It never applies a patch. Any approved repair continues through Kavach’s existing deterministic validation, isolated workspace, tests and rescan workflow.
 

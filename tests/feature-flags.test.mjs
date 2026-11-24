@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFeatureFlags } from "../feature-flags.mjs";
 
-test("Kavach 2.0 feature flags are disabled by default", () => {
+test("ADK self-repair flags are enabled by default", () => {
   assert.deepEqual(readFeatureFlags({}), {
     advancedDetection: false,
     semgrep: false,
     attackPathExplorer: false,
-    aiFixAgent: false,
-    adkBridge: false
+    aiFixAgent: true,
+    adkBridge: true
   });
 });
 

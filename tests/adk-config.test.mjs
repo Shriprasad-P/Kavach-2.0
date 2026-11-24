@@ -6,7 +6,7 @@ const dependency = { installed: true, detail: "2.15.0" };
 const base = { KAVACH_AI_FIX_AGENT: "true", KAVACH_ADK_BRIDGE: "true" };
 
 test("ADK diagnostic distinguishes disabled feature and bridge", () => {
-  assert.equal(evaluateAdkConfiguration({ env: {}, dependency, provider: "ollama", model: "local" }).status, "DISABLED");
+  assert.equal(evaluateAdkConfiguration({ env: { KAVACH_AI_FIX_AGENT: "false" }, dependency, provider: "ollama", model: "local" }).status, "DISABLED");
   assert.match(evaluateAdkConfiguration({ env: { ...base, KAVACH_ADK_BRIDGE: "false" }, dependency, provider: "ollama", model: "local" }).requirements[0], /restart/i);
 });
 

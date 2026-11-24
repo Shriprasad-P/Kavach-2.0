@@ -452,7 +452,7 @@ function loadSettings() {
   const useModel = localStorage.getItem("fieldnote-use-model");
   if (useModel === "false") $("use-local-model").checked = false;
   const adkAssistedRepair = localStorage.getItem("fieldnote-adk-assisted-repair");
-  if (adkAssistedRepair === "true") $("adk-assisted-repair").checked = true;
+  if (adkAssistedRepair === "false") $("adk-assisted-repair").checked = false;
   const adkCloudConsent = localStorage.getItem("fieldnote-adk-cloud-consent");
   if (adkCloudConsent === "true") $("adk-cloud-consent").checked = true;
   const checkOsv = localStorage.getItem("fieldnote-check-osv");

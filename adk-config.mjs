@@ -20,8 +20,8 @@ function checkPythonDependency(python = process.env.KAVACH_PYTHON || "python3") 
 }
 
 export function evaluateAdkConfiguration({ env = process.env, dependency, provider = "", model = "" } = {}) {
-  const featureEnabled = !["", "0", "false", "off", "no"].includes(String(env.KAVACH_AI_FIX_AGENT || "").trim().toLowerCase());
-  const bridgeEnabled = !["", "0", "false", "off", "no"].includes(String(env.KAVACH_ADK_BRIDGE || "").trim().toLowerCase());
+  const featureEnabled = !["0", "false", "off", "no"].includes(String(env.KAVACH_AI_FIX_AGENT ?? "true").trim().toLowerCase());
+  const bridgeEnabled = !["0", "false", "off", "no"].includes(String(env.KAVACH_ADK_BRIDGE ?? "true").trim().toLowerCase());
   const providerId = String(provider || "").trim();
   const modelId = String(model || "").trim();
   const requirements = [];
