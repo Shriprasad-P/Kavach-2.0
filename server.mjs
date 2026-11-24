@@ -19,6 +19,7 @@ import { buildAttackPaths } from "./attack-path-explorer.mjs";
 import { parseRepairResponse } from "./repair-agent.mjs";
 import { runSemgrep } from "./semgrep-adapter.mjs";
 import { runAdkWorkflow } from "./adk-bridge.mjs";
+import { inspectAdkConfiguration } from "./adk-config.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
@@ -2154,6 +2155,7 @@ async function handleApi(req, res, url) {
   if (!requestAllowed(req)) return fail(res, 403, "This local service accepts requests only from its own workspace.");
   if (req.method === "GET" && url.pathname === "/api/auth/config") return sendJson(res, 200, firebaseClientConfig());
   if (req.method === "GET" && url.pathname === "/api/config") return sendJson(res, 200, { featureFlags: FEATURE_FLAGS });
+  if (req.method === "GET" && url.pathname === "/api/adk/config") return sendJson(res, 200, await inspectAdkConfiguration({ root: ROOT, provider: url.searchParams.get("provider") || "", model: url.searchParams.get("model") || "" }));
   if (req.method === "GET" && url.pathname === "/api/auth/me") {
     const user = await authenticatedUser(req);
     if (!user) return fail(res, 401, "Sign in with a verified Firebase account to continue.");

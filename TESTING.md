@@ -34,3 +34,4 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - Multipass was not installed. Semgrep was not installed. The authenticated browser scan was started but remained in its model coverage phase at the last observation; browser repair approval and report export are not claimed.
 - ADK bridge tests: 4 passed. Feature-flag tests including `KAVACH_ADK_BRIDGE`: 3 passed. These are mock-provider tests; no live `google.adk` runtime test was claimed because the package is not installed.
 - ADK runtime smoke test: `google-adk==2.15.0` imported successfully in a temporary virtual environment. A real Gemini ADK request was attempted and failed with `ValueError: No API key was provided`; this is recorded as blocked by provider configuration.
+- Full regression after the diagnostic dashboard: 124 Node tests passed and 15 Python tests passed; syntax and `git diff --check` passed.

@@ -860,7 +860,7 @@ async function runAdkAction(findingId, action, button) {
   if (!currentResult?.id || !findingId) return;
   if (!$("adk-assisted-repair")?.checked) {
     const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
-    if (container) container.innerHTML = '<div class="repair-inline-card error">Enable “Use ADK self-repair agents” before requesting an ADK analysis.</div>';
+    if (container) container.innerHTML = '<div class="repair-inline-card error"><strong>ADK analysis is disabled</strong><p>Enable “Use ADK self-repair agents” in New review. Then open Settings → ADK configuration to see the exact bridge and provider requirement.</p></div>';
     return;
   }
   if (button) { button.disabled = true; button.textContent = "Working…"; }
@@ -1239,7 +1239,20 @@ function renderAnalytics() {
 function renderSettings() {
   const node = $("settings-content");
   if (!node) return;
-  node.innerHTML = '<div class="report-section"><h2>Supported execution controls</h2><div class="coverage-stat"><span>Approval policy</span><strong>Required</strong></div><div class="coverage-stat"><span>Repair workspace</span><strong>Temporary and isolated</strong></div><div class="coverage-stat"><span>Verification</span><strong>Tests and security rescan</strong></div><div class="coverage-stat"><span>Docker</span><strong>' + escapeHtml($("docker-status")?.textContent || "Checking") + '</strong></div><div class="coverage-stat"><span>PostgreSQL</span><strong>' + escapeHtml($("postgres-status")?.textContent || "Checking") + '</strong></div><p>Secrets and provider credentials are not displayed. Settings shown here describe controls implemented by the backend.</p></div>';
+  node.innerHTML = '<div class="report-section"><h2>ADK configuration and diagnostics</h2><div id="adk-settings-status" class="analytics-grid"><p>Checking ADK configuration…</p></div><button type="button" class="button button-outline" id="recheck-adk">Recheck ADK configuration</button></div><div class="report-section"><h2>Supported execution controls</h2><div class="coverage-stat"><span>Approval policy</span><strong>Required</strong></div><div class="coverage-stat"><span>Repair workspace</span><strong>Temporary and isolated</strong></div><div class="coverage-stat"><span>Verification</span><strong>Tests and security rescan</strong></div><div class="coverage-stat"><span>Docker</span><strong>' + escapeHtml($("docker-status")?.textContent || "Checking") + '</strong></div><div class="coverage-stat"><span>PostgreSQL</span><strong>' + escapeHtml($("postgres-status")?.textContent || "Checking") + '</strong></div><p>Secrets and provider credentials are not displayed. Settings shown here describe controls implemented by the backend.</p></div>';
+  renderAdkSettings();
+  $("recheck-adk")?.addEventListener("click", renderAdkSettings);
+}
+
+async function renderAdkSettings() {
+  const node = $("adk-settings-status");
+  if (!node) return;
+  try {
+    const response = await fetch("/api/adk/config?provider=" + encodeURIComponent(getProvider()) + "&model=" + encodeURIComponent($("model-select")?.value || ""), { cache: "no-store" });
+    const status = await response.json();
+    const labels = { DISABLED: "Disabled", CONFIGURATION_REQUIRED: "Configuration required", DEPENDENCIES_MISSING: "Dependencies missing", PROVIDER_UNAVAILABLE: "Provider unavailable", READY: "Ready", VERIFICATION_FAILED: "Verification failed" };
+    node.innerHTML = '<div class="coverage-stat"><span>ADK status</span><strong>' + escapeHtml(labels[status.status] || status.status || "Unknown") + '</strong></div><div class="coverage-stat"><span>Bridge</span><strong>' + (status.bridgeEnabled ? "Enabled" : "Disabled") + '</strong></div><div class="coverage-stat"><span>Dependency</span><strong>' + (status.dependency?.installed ? "Installed" : "Missing") + '</strong></div><p>' + escapeHtml((status.requirements || []).join(" ") || "Selected provider and model are ready for a controlled analysis.") + '</p><p class="settings-note">Secrets are never displayed. Changes to KAVACH_ADK_BRIDGE require a server restart.</p>';
+  } catch (error) { node.innerHTML = '<div class="repair-inline-card error">ADK diagnostic unavailable: ' + escapeHtml(error.message || "Backend unavailable") + '</div>'; }
 }
 
 async function refreshDashboard() {

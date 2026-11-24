@@ -54,3 +54,5 @@ ADK bridge continuation:
 - The bridge carries the selected provider, model, finding, revision, evidence, trace and bounded file hashes; it never applies patches.
 - Cloud providers require explicit per-request consent and no provider fallback is performed.
 - `google.adk` is not installed in this environment, so live Google ADK runtime execution remains unverified.
+
+ADK enablement roadmap: Phase 0 root-cause inspection, Phase 1 configuration detection, Phase 2 diagnostic recommendations, Phase 4 dashboard, Phase 5 request validation, and Phase 6 security tests are verified. Phase 3 is partially verified because configuration setup is documented but `.env` mutation remains intentionally manual. Phase 7 is partially verified: `google-adk==2.15.0` imported and a live call reached ADK, but execution was blocked by missing Google credentials.

@@ -6,6 +6,7 @@
 - The AI feature currently provides optional structured repair explanation. It does not train a model or autonomously generate executable patches.
 - The current AI repair integration is dependency/source-handler focused; broader multi-language patch generation remains future work.
 - Live Phase 4 verification used only the local Ollama provider. Codex and Gemini provider execution remains unverified.
+- The ADK dashboard checks the Python environment used by the Kavach server; installing ADK in a separate virtual environment requires restarting Kavach with that environment.
 - Semgrep is integrated but unavailable on this host; enabling `KAVACH_SEMGREP` reports an explicit unavailable state and does not disable AST detection.
 - The advanced findings and attack-path UI is report-based; a separate interactive graph view is not implemented.
 - Existing static evidence does not prove runtime exploitability.
