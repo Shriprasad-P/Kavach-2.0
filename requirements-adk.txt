@@ -1,0 +1,2 @@
+# Optional local ADK bridge dependency. Install in a project virtual environment.
+google-adk==2.15.0

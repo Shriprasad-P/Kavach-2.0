@@ -809,12 +809,12 @@ function findingCard(item, isCve, triageMap = {}) {
     const repairMarkup = repairEligibility.status === "ELIGIBLE"
       ? '<button type="button" class="button button-outline repair-propose" data-repair-finding="' + escapeHtml(findingId) + '">Propose safe repair</button>'
       : '<button type="button" class="button button-outline" disabled title="' + escapeHtml(repairEligibility.reason || "Repair requirements are not satisfied.") + '">' + (fixedVersions.length ? "View repair requirements" : "Repair unavailable") + '</button>';
-    detail = '<div class="finding-detail"><p><strong>Dependency type</strong> ' + escapeHtml(relationship) + '</p><p><strong>Package</strong> ' + escapeHtml(item.ecosystem + ": " + item.package + " " + item.version) + '</p><p><strong>Advisory</strong> ' + escapeHtml(item.advisoryId) + ": " + escapeHtml(item.summary) + '</p><p><strong>Lockfile</strong> ' + escapeHtml(item.manifest || item.lockfilePath || "Not recorded") + '</p>' + (item.parentPackage ? '<p><strong>Parent package</strong> ' + escapeHtml(item.parentPackage) + '</p>' : '') + '<p><strong>Dependency chain</strong> ' + escapeHtml(chain) + '</p>' + fixMarkup + '<p><strong>Repair eligibility</strong> ' + escapeHtml(repairEligibility.status) + ': ' + escapeHtml(repairEligibility.reason || "") + '</p>' + repairMarkup + '<div class="repair-inline-result" data-repair-result="' + escapeHtml(findingId) + '"></div></div>';
+    detail = '<div class="finding-detail"><p><strong>Dependency type</strong> ' + escapeHtml(relationship) + '</p><p><strong>Package</strong> ' + escapeHtml(item.ecosystem + ": " + item.package + " " + item.version) + '</p><p><strong>Advisory</strong> ' + escapeHtml(item.advisoryId) + ": " + escapeHtml(item.summary) + '</p><p><strong>Lockfile</strong> ' + escapeHtml(item.manifest || item.lockfilePath || "Not recorded") + '</p>' + (item.parentPackage ? '<p><strong>Parent package</strong> ' + escapeHtml(item.parentPackage) + '</p>' : '') + '<p><strong>Dependency chain</strong> ' + escapeHtml(chain) + '</p>' + fixMarkup + '<p><strong>Repair eligibility</strong> ' + escapeHtml(repairEligibility.status) + ': ' + escapeHtml(repairEligibility.reason || "") + '</p><div class="repair-action-row"><button type="button" class="button button-outline adk-analyze" data-adk-analyze="' + escapeHtml(findingId) + '">Analyze with ADK</button>' + repairMarkup + '</div><div class="repair-inline-result" data-repair-result="' + escapeHtml(findingId) + '"></div></div>';
   } else {
     const sourceRepair = item.category === "command-injection" && item.verdict === "confirmed"
-      ? '<button type="button" class="button button-outline repair-propose" data-repair-finding="' + escapeHtml(findingId) + '">Propose isolated source repair</button><div class="repair-inline-result" data-repair-result="' + escapeHtml(findingId) + '"></div>'
+      ? '<button type="button" class="button button-outline repair-propose" data-repair-finding="' + escapeHtml(findingId) + '">Propose isolated source repair</button>'
       : "";
-    detail = '<div class="finding-detail"><code class="code-evidence">' + escapeHtml(item.evidence || "No source excerpt available") + '</code><p><strong>Boundary</strong> ' + escapeHtml(item.boundary || "Review surrounding code and controls.") + '</p><p><strong>Possible impact</strong> ' + escapeHtml(item.impact || "Depends on the surrounding call path and deployment controls.") + '</p><p><strong>Suggested fix</strong> ' + escapeHtml(item.fix || "Verify the source path and apply the narrowest effective control.") + '</p>' + sourceRepair + triageControlMarkup(findingId, triageMap) + '</div>';
+    detail = '<div class="finding-detail"><code class="code-evidence">' + escapeHtml(item.evidence || "No source excerpt available") + '</code><p><strong>Boundary</strong> ' + escapeHtml(item.boundary || "Review surrounding code and controls.") + '</p><p><strong>Possible impact</strong> ' + escapeHtml(item.impact || "Depends on the surrounding call path and deployment controls.") + '</p><p><strong>Suggested fix</strong> ' + escapeHtml(item.fix || "Verify the source path and apply the narrowest effective control.") + '</p><div class="repair-action-row"><button type="button" class="button button-outline adk-analyze" data-adk-analyze="' + escapeHtml(findingId) + '">Analyze with ADK</button>' + sourceRepair + '</div><div class="repair-inline-result" data-repair-result="' + escapeHtml(findingId) + '"></div>' + triageControlMarkup(findingId, triageMap) + '</div>';
   }
   return '<article class="finding-card"><div class="finding-top"><h3>' + heading + '</h3></div><div class="finding-meta">' + (isCve ? '<span>' + escapeHtml(item.package) + ' ' + escapeHtml(item.version) + '</span>' : '<span>' + idMarkup + '</span>') + chip + '</div>' + detail + '</article>';
 }
@@ -832,10 +832,49 @@ function renderRepairInline(job) {
   if (reasons.length) html += '<ul>' + reasons.map(reason => '<li>' + escapeHtml(reason) + '</li>').join("") + '</ul>';
   if (proposal.to_version) {
     html += '<p>Proposed upgrade: <code>' + escapeHtml(proposal.package) + ' ' + escapeHtml(proposal.from_version) + ' → ' + escapeHtml(proposal.to_version) + '</code></p>';
-    if (job.status === "AWAITING_APPROVAL") html += '<button type="button" class="button button-primary repair-approve" data-repair-approve="' + escapeHtml(job.id) + '">Approve isolated repair</button><button type="button" class="button button-outline repair-reject" data-repair-reject="' + escapeHtml(job.id) + '">Reject</button>';
+    if (job.status === "AWAITING_APPROVAL") html += '<button type="button" class="button button-primary repair-approve" data-repair-approve="' + escapeHtml(job.id) + '">Apply fix in isolation</button><button type="button" class="button button-outline repair-reject" data-repair-reject="' + escapeHtml(job.id) + '">Reject</button>';
   }
   html += '</div>';
   container.innerHTML = html;
+}
+
+function renderAdkWorkflow(findingId, workflow, action) {
+  const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
+  if (!container) return;
+  if (!workflow || workflow.state !== "completed") {
+    container.innerHTML = '<div class="repair-inline-card error"><strong>ADK ' + escapeHtml(action) + ' unavailable</strong><p>' + escapeHtml(workflow?.error || (workflow?.errors || []).join(" ") || "The selected provider did not complete the request.") + '</p></div>';
+    return;
+  }
+  const analysis = workflow.analysis || {};
+  const pathCount = workflow.attackPath?.paths?.length || 0;
+  let html = '<div class="repair-inline-card"><strong>ADK analysis complete</strong><p><strong>Provider/model:</strong> ' + escapeHtml(workflow.provider + " / " + workflow.model) + '</p><p>' + escapeHtml(analysis.explanation || "No explanation returned.") + '</p><p><strong>Validated attack paths:</strong> ' + pathCount + '</p>';
+  if (workflow.fix) {
+    html += '<p><strong>Proposed files:</strong> ' + escapeHtml(workflow.fix.affected_files.join(", ")) + '</p><p><strong>Patch review:</strong></p><pre class="code-evidence adk-diff">' + escapeHtml(workflow.fix.unified_diff) + '</pre><p><strong>Tests:</strong> ' + escapeHtml(workflow.fix.tests.join(", ") || "Not specified") + '</p><button type="button" class="button button-primary adk-create-repair" data-adk-create-repair="' + escapeHtml(findingId) + '">Create approval-gated repair</button>';
+  } else {
+    html += '<button type="button" class="button button-outline adk-propose-fix" data-adk-propose-fix="' + escapeHtml(findingId) + '">Propose fix with ADK</button>';
+  }
+  container.innerHTML = html + '</div>';
+}
+
+async function runAdkAction(findingId, action, button) {
+  if (!currentResult?.id || !findingId) return;
+  if (!$("adk-assisted-repair")?.checked) {
+    const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
+    if (container) container.innerHTML = '<div class="repair-inline-card error">Enable “Use ADK self-repair agents” before requesting an ADK analysis.</div>';
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "Working…"; }
+  try {
+    const response = await authorizedFetch("/api/runs/" + encodeURIComponent(currentResult.id) + "/repair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ findingId, adkAction: true, action, files: selectedFiles, provider: getProvider(), model: $("model-select").value || "", modelBase: $("model-base").value.trim(), cloudConsent: $("adk-cloud-consent")?.checked === true }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "The ADK workflow could not be started.");
+    renderAdkWorkflow(findingId, data.workflow, action);
+  } catch (error) {
+    const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
+    if (container) container.innerHTML = '<div class="repair-inline-card error"><strong>ADK workflow failed</strong><p>' + escapeHtml(error.message || "The ADK workflow failed.") + '</p></div>';
+  } finally {
+    if (button) { button.disabled = false; button.textContent = action === "analyze" ? "Analyze with ADK" : "Propose fix with ADK"; }
+  }
 }
 
 async function proposeRepair(findingId, button) {
@@ -1400,6 +1439,12 @@ document.addEventListener("click", event => {
   if (triageSave) { saveFindingTriage(triageSave.dataset.triageSave, triageSave); }
   const repairPropose = event.target.closest("[data-repair-finding]");
   if (repairPropose) { proposeRepair(repairPropose.dataset.repairFinding, repairPropose); return; }
+  const adkAnalyze = event.target.closest("[data-adk-analyze]");
+  if (adkAnalyze) { runAdkAction(adkAnalyze.dataset.adkAnalyze, "analyze", adkAnalyze); return; }
+  const adkPropose = event.target.closest("[data-adk-propose-fix]");
+  if (adkPropose) { runAdkAction(adkPropose.dataset.adkProposeFix, "propose-fix", adkPropose); return; }
+  const adkCreate = event.target.closest("[data-adk-create-repair]");
+  if (adkCreate) { proposeRepair(adkCreate.dataset.adkCreateRepair, adkCreate); return; }
   const repairApprove = event.target.closest("[data-repair-approve]");
   if (repairApprove) { decideRepair(repairApprove.dataset.repairApprove, "approve"); return; }
   const repairReject = event.target.closest("[data-repair-reject]");

@@ -239,6 +239,10 @@
               </div>
               <p class="engine-note" id="engine-note">Choose an installed local model or a signed-in CLI to write the six-phase security review.</p>
               <p class="model-data-note" id="model-data-note" role="status"></p>
+              <div class="adk-controls" aria-label="ADK self-repair controls">
+                <label class="switch-label" for="adk-assisted-repair"><input id="adk-assisted-repair" type="checkbox"><span class="switch"></span><span>Use ADK self-repair agents</span></label>
+                <label class="check-label" for="adk-cloud-consent"><input id="adk-cloud-consent" type="checkbox"><span>Allow cloud evidence processing</span></label>
+              </div>
               <details class="engine-advanced" id="local-model-settings">
                 <summary>Local server address <span id="engine-address">127.0.0.1:11434</span></summary>
                 <div class="advanced-row">
@@ -275,7 +279,7 @@
 
             <div class="lookup-row self-healing-info-row" aria-label="Self-healing engine">
               <div class="lookup-icon" aria-hidden="true">↻</div>
-              <div class="lookup-copy"><strong>Self-healing engine</strong><span>For confirmed OSV npm findings, Kavach checks eligibility, proposes a verified fixed version, waits for your approval, repairs a temporary workspace, tests it in Docker, rescans it, and writes a report.</span></div>
+              <div class="lookup-copy"><strong>Self-healing engine</strong><span>Analyze evidence, propose the smallest fix, review the diff, then apply only after your explicit approval. Docker tests, rescanning and reporting remain mandatory.</span></div>
               <span class="service-pill" id="self-healing-status">Checking</span>
             </div>
 
