@@ -158,7 +158,7 @@ async function runSourceRepairTests(root, status) {
     "--stop-timeout=2", "--mount", `type=bind,src=${root},dst=/repair,readonly`,
     "--workdir=/repair", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777",
     "--entrypoint", "/usr/bin/env", status.imageId,
-    "-i", "HOME=/tmp", "TMPDIR=/tmp", "NODE_ENV=test", "PATH=/usr/local/bin:/usr/bin:/bin", "npm", "test", "--ignore-scripts"
+    "-i", "HOME=/tmp", "TMPDIR=/tmp", "NPM_CONFIG_CACHE=/tmp/npm-cache", "NPM_CONFIG_LOGLEVEL=error", "NPM_CONFIG_UPDATE_NOTIFIER=false", "NPM_CONFIG_FUND=false", "NPM_CONFIG_AUDIT=false", "NODE_ENV=test", "PATH=/usr/local/bin:/usr/bin:/bin", "npm", "test", "--ignore-scripts"
   ], { timeoutMs: MAX_SECONDS * 1000 });
   return { name: "source-project-tests", status: result.timedOut ? "timed-out" : result.code === 0 ? "passed" : "failed", exitCode: result.code, detail: (result.stdout + (result.stderr ? "\n" + result.stderr : "")).trim().slice(0, MAX_OUTPUT), sandbox: { image: status.image, imageId: status.imageId, network: "none", source: "temporary workspace", rootFilesystem: "read-only", memoryMb: 512, cpu: 1, pids: 64, wallSeconds: MAX_SECONDS } };
 }
