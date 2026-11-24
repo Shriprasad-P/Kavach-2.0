@@ -37,3 +37,4 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - Full regression after the diagnostic dashboard: 124 Node tests passed and 15 Python tests passed; syntax and `git diff --check` passed.
 - Multipass attempt on 2026-11-24: host and daemon checks passed, but Ubuntu 24.04 ARM64 launch failed with a Canonical image hash mismatch. No VM tests executed and no instance remained after cleanup.
 - A second Multipass attempt reproduced the image hash mismatch with a different actual digest and exit code `2`; no instance remained.
+- Post-refresh Multipass attempt reproduced the mismatch with actual digest `ac0c7e17...ab9b`; daemon URL/hash evidence is preserved in `testing/results/multipass-image-blocker-20261124.md`.

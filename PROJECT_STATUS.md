@@ -52,6 +52,8 @@ Multipass verification on 2026-11-24 is BLOCKED BY ENVIRONMENT. Multipass `1.17.
 
 The launch was repeated and failed with the same expected hash but a different actual digest. This was recorded as a repeatable image-integrity blocker; the Multipass cache was not deleted automatically.
 
+`multipass find --force-update 24.04` succeeded, but the post-refresh launch failed again with a third actual digest. The blocker remains image download/cache integrity; VM-specific tests remain NOT EXECUTED.
+
 ADK bridge continuation:
 
 - Added an opt-in local ADK-compatible workflow boundary for detection analysis, validated attack paths and fix proposals.
