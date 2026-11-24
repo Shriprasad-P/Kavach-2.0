@@ -11,6 +11,7 @@
 - The advanced findings and attack-path UI is report-based; a separate interactive graph view is not implemented.
 - Existing static evidence does not prove runtime exploitability.
 - Multipass availability depends on the host installation; Docker remains the local fallback when Multipass is unavailable.
+- Multipass is installed and compatible on this Mac, but the 2026-11-24 Ubuntu 24.04 ARM64 launch was blocked by an image hash mismatch before VM creation. The image cache was not deleted automatically.
 - The pinned Docker image has no offline npm package cache, so isolated dependency installation cannot complete without the documented cache or approved dependency source.
 - The final authenticated browser scan did not complete within the verification window; browser repair approval and report export remain unverified.
 - The implemented bridge is opt-in and uses Kavach's provider adapter contract; the pinned Google ADK runtime is installed only in a separate project virtual environment and is not part of the Node server process.

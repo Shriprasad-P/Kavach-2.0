@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VM_NAME="${KAVACH_MULTIPASS_VM:-kavach-self-healing}"
+VM_NAME="${KAVACH_MULTIPASS_VM:-kavach-security-test}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ARCHIVE="$(mktemp -t kavach-self-healing.XXXXXX.tar.gz)"
-cleanup() { rm -f "$ARCHIVE"; }
+CREATED_VM=0
+RESULT_DIR="${KAVACH_MULTIPASS_RESULT_DIR:-$PROJECT_ROOT/testing/results/multipass-$(date -u +%Y%m%dT%H%M%SZ)}"
+cleanup() {
+  local code=$?
+  mkdir -p "$RESULT_DIR"
+  if multipass info "$VM_NAME" >/dev/null 2>&1; then
+    multipass transfer "$VM_NAME:/home/ubuntu/kavach-project/testing/results/multipass" "$RESULT_DIR/" >/dev/null 2>&1 || true
+  fi
+  if [[ "$CREATED_VM" == "1" && "${KAVACH_MULTIPASS_RETAIN:-false}" != "true" ]]; then
+    multipass stop "$VM_NAME" >/dev/null 2>&1 || true
+    multipass delete --purge "$VM_NAME" >/dev/null 2>&1 || true
+  fi
+  rm -f "$ARCHIVE"
+  exit "$code"
+}
 trap cleanup EXIT
 
 if ! command -v multipass >/dev/null 2>&1; then
@@ -13,7 +27,8 @@ if ! command -v multipass >/dev/null 2>&1; then
 fi
 
 if ! multipass info "$VM_NAME" >/dev/null 2>&1; then
-  multipass launch 24.04 --name "$VM_NAME" --cpus 4 --memory 8G --disk 20G
+  multipass launch 24.04 --name "$VM_NAME" --cpus 2 --memory 4G --disk 20G
+  CREATED_VM=1
 fi
 
 tar -czf "$ARCHIVE" \
@@ -42,4 +57,4 @@ multipass exec "$VM_NAME" -- bash -lc '
   sg docker -c "node testing/run-self-healing-passes.mjs --passes 3 --max-retries 2 --output testing/results/multipass"
 '
 
-echo "Multipass tests completed in $VM_NAME. The VM was retained for inspection."
+echo "Multipass tests completed in $VM_NAME. Evidence copied to $RESULT_DIR."

@@ -34,3 +34,11 @@ Date: 2026-11-23
 - Phase 6 verification checks now reject changed snapshots and preserve unresolved rescan status as non-success.
 
 Phase 5 remains `IN_PROGRESS` until the environment-dependent Multipass, authenticated browser, and Docker-cache checks are available.
+
+## Multipass verification attempt — 2026-11-24
+
+- Host: Apple Silicon `arm64`, macOS `27.2.1`, 24 GB RAM, approximately 18 GB free disk at inspection.
+- Multipass: `1.17.2+mac`, daemon responded, active driver `qemu`, no pre-existing instances.
+- Script: `testing/multipass/run.sh` passed `bash -n`; executable mode was corrected to `755`. Defaults now use `kavach-security-test`, 2 CPUs, 4 GB RAM and 20 GB disk, and newly created VMs are removed after the run unless `KAVACH_MULTIPASS_RETAIN=true`.
+- Launch command was attempted with Ubuntu 24.04. VM creation was blocked during image verification: the ARM64 image hash did not match the expected Canonical hash (`expected 50e24e1f...c50348e`, `got fb69d3c0...fa3b`).
+- Result: VM-specific tests were not executed. Cleanup verified `multipass list` returned `No instances found.` No unrelated VM was touched and no original repository files were mounted.
