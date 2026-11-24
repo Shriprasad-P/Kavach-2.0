@@ -47,3 +47,15 @@ Phase 5 remains `IN_PROGRESS` until the environment-dependent Multipass, authent
 - Ubuntu 22.04 LTS metadata was inspected only as an alternative; it was not launched and does not change the required 24.04 baseline.
 - Checksum/network evidence is preserved in `testing/results/multipass-network-diagnostics-20261124.md`. Canonical's checksum matches Multipass's expected hash; three actual download hashes differ. The daemon logs show cancellation and cache fallback. Privileged cache recovery was not executed pending explicit authorization.
 - Authorization was provided, but the runner could not execute `sudo launchctl` because macOS required an interactive password. The exact network-cache directory was absent, so no deletion was attempted. Post-recovery refresh and launch remain NOT EXECUTED.
+
+## Multipass verification after manual daemon restart — 2026-11-24
+
+- Daemon check: PASSED. `multipass version` returned `1.17.2+mac`; driver remained `qemu`; no driver change was made.
+- Metadata refresh: PASSED. `multipass find --force-update 24.04` returned exit code `0` and exposed Ubuntu 24.04 LTS ARM64 release `20261017`.
+- Image integrity: PASSED. Multipass completed image verification with image hash prefix `50e24e1fb79e`, matching Canonical's recorded SHA-256 `50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e`.
+- VM launch and boot: PASSED. `kavach-security-test` booted Ubuntu 24.04.5 LTS ARM64 (`aarch64`) with 2 CPUs, approximately 4 GiB RAM and a 20 GiB disk allocation. `Mounts: --` and the guest check found no host project path before archive transfer.
+- Actual Kavach Multipass suite: FAILED. After fixing the harness archive manifest, the real VM run executed 104 Node tests: 96 passed and 8 failed. The failures include Node.js 18 supplied by Ubuntu 24.04 versus the project's declared Node.js `>=22`, producing Firebase/Jose `ERR_REQUIRE_ESM` failures, plus related repair-status assertions. This is not a passing application verification.
+- Harness correction: `testing/multipass/run.sh` now transfers all root `.mjs` modules, `benchmarks`, `vendor`, and disables macOS resource-fork entries. The first run also exposed and recorded the prior incomplete archive manifest.
+- Cleanup and integrity: PASSED. The script removed the VM after the final run; `multipass list` returned `No instances found`. Host `git diff --check` passed and the original repository was not mounted or modified by the VM run.
+
+The VM, image, resource, isolation and cleanup checks are verified. The full in-VM Kavach suite remains FAILED until the VM test environment provides the project's required Node.js 22+ runtime and the resulting suite is rerun.

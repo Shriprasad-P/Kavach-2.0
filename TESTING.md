@@ -38,3 +38,11 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - Multipass attempt on 2026-11-24: host and daemon checks passed, but Ubuntu 24.04 ARM64 launch failed with a Canonical image hash mismatch. No VM tests executed and no instance remained after cleanup.
 - A second Multipass attempt reproduced the image hash mismatch with a different actual digest and exit code `2`; no instance remained.
 - Post-refresh Multipass attempt reproduced the mismatch with actual digest `ac0c7e17...ab9b`; daemon URL/hash evidence is preserved in `testing/results/multipass-image-blocker-20261124.md`.
+
+## Multipass verification after manual daemon restart
+
+- `multipass version`, QEMU driver check and `multipass find --force-update 24.04`: PASSED.
+- Official Ubuntu 24.04 ARM64 image verification and launch: PASSED; verified digest is `50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e`.
+- Guest architecture/resources/isolation: PASSED (`aarch64`, 2 CPUs, ~4 GiB RAM, ~20 GiB disk, no host mount).
+- Actual `testing/multipass/run.sh`: FAILED honestly with 104 Node tests, 96 passed and 8 failed. The principal blocker is Ubuntu's Node.js 18 versus the project's Node.js >=22 requirement; Firebase/Jose compatibility errors were observed.
+- VM cleanup: PASSED; no Multipass instances remained. The host repository remained unmounted and `git diff --check` passed.

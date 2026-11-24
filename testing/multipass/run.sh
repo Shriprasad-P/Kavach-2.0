@@ -31,14 +31,14 @@ if ! multipass info "$VM_NAME" >/dev/null 2>&1; then
   CREATED_VM=1
 fi
 
-tar -czf "$ARCHIVE" \
+COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" \
   --exclude='./node_modules' \
   --exclude='./.git' \
   --exclude='./docx_render*' \
   --exclude='./kavach_doc_assets' \
   --exclude='./testing/results' \
   -C "$PROJECT_ROOT" \
-  package.json package-lock.json server.mjs database.mjs self-healing.mjs repair-sandbox.mjs docker-sandbox.mjs audit-workflow.mjs kavach-cli.mjs public self_healing migrations tests testing
+  package.json package-lock.json *.mjs benchmarks public self_healing migrations tests testing vendor
 
 multipass transfer "$ARCHIVE" "$VM_NAME:/home/ubuntu/kavach-self-healing.tar.gz"
 multipass exec "$VM_NAME" -- bash -lc '

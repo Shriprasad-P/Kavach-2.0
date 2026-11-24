@@ -48,6 +48,8 @@ Phase 6 evidence:
 
 New features remain disabled by default.
 
+Multipass verification update on 2026-11-24: daemon restart recovery, metadata refresh, Canonical image checksum verification, Ubuntu 24.04 ARM64 boot, resource allocation, no-host-mount isolation check and VM cleanup all passed. The actual in-VM Kavach run executed 104 Node tests with 96 passed and 8 failed. Ubuntu supplied Node.js 18 although the project requires Node.js >=22, so the application suite is not verified in Multipass. The harness archive was corrected to include all root modules, benchmark files, vendor validation files and no macOS resource-fork entries.
+
 Multipass verification on 2026-11-24 is BLOCKED BY ENVIRONMENT. Multipass `1.17.2+mac` and QEMU were available, but the requested Ubuntu 24.04 ARM64 VM failed image hash verification before creation. No VM security or repair test result is claimed; `multipass list` confirmed no instance remained.
 
 The launch was repeated and failed with the same expected hash but a different actual digest. This was recorded as a repeatable image-integrity blocker; the Multipass cache was not deleted automatically.
