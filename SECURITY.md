@@ -16,3 +16,9 @@
 - ADK diagnostics are read-only: they do not enable flags, install dependencies, write `.env`, expose secrets, switch providers, or apply patches.
 
 This document describes source-level controls. It is not a claim that the platform has passed a deployment-level penetration test or that all static findings are exploitable.
+
+## Phase 5 audit conclusion
+
+The final audit re-ran 124 Node tests and 15 Python self-healing tests successfully. Multipass evidence verifies non-root, network-disabled, read-only Docker source testing with resource limits and original-repository protection. No automatic patch execution or unresolved-to-`VERIFIED` path was introduced.
+
+Live Semgrep, dependency-repair success without the required offline npm cache, and the authenticated browser journey remain unverified. These limitations do not justify weakening isolation or approval controls.

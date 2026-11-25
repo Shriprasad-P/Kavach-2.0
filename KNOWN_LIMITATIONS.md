@@ -18,3 +18,10 @@
 - `google-adk==2.15.0` now installs in a temporary virtual environment and imports successfully. The live Gemini ADK call remains blocked because no `GOOGLE_API_KEY` or Vertex AI credentials are configured; no live provider success is claimed.
 - Multipass Ubuntu 24.04 ARM64 image verification now succeeds after the manual daemon restart. The VM itself is isolated and cleaned up correctly, but the current script installs Ubuntu's Node.js 18 while Kavach declares Node.js >=22; the final in-VM suite therefore produced 96/104 passing Node tests and remains a failed compatibility verification until the runtime provisioning is corrected.
 - The Multipass runtime is now corrected to verified Node.js v22.14.0 ARM64. The remaining blocker is application behavior: three source-repair tests fail under the correct runtime because returned verification statuses differ from their expected values.
+
+## Final Phase 5 audit update
+
+- The previous Multipass source-repair failures are resolved; the latest VM run is 124/124 Node tests and 15/15 Python tests.
+- Semgrep live execution remains unavailable because the executable is not installed.
+- Dependency-repair success remains blocked by the missing offline npm cache; `ENOTCACHED` is reported as failure/incomplete.
+- The authenticated browser workflow could not start a new scan because the local application returned `Failed to fetch`. No browser repair or export success is claimed.

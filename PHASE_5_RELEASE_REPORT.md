@@ -84,3 +84,23 @@ Multipass infrastructure verification is PASSED, but Phase 5 remains `IN_PROGRES
 - The Multipass baseline is now configured for Ubuntu 26.04 LTS ARM64, matching the existing `changeable-passerine` VM. Historical Ubuntu 24.04 results remain preserved as historical evidence; future harness-created VMs use `multipass launch 26.04`.
 - Final source-repair verification on 2026-11-25 found the root cause: the disposable workspace root was mode `0700`, preventing Docker UID `65532` from traversing `/repair` and causing npm `EACCES` on `/repair/package.json`. The fix grants only `0755` traverse permissions to the disposable workspace directories and `0644` read permissions to staged files. Container isolation is unchanged.
 - Both formerly failing source-repair tests passed inside Multipass. Full Node suite: 124/124 passed. Python suite: 15/15 passed. Deterministic benchmark: passed. Repeated passes: exit code 0. Runtime: Ubuntu 26.04.1 ARM64, Node 22.14.0, npm 10.9.2. Evidence: `testing/results/multipass-20261125T080054Z/`. Final configured Multipass result: PASSED.
+
+## Final release-readiness audit — 2026-11-25
+
+Evidence: `testing/results/phase5-release-audit-20261125T083000Z/`.
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Legacy Node regression suite | VERIFIED | `npm test`: 124/124 passed |
+| Python self-healing suite | VERIFIED | `npm run test:self-healing`: 15/15 passed |
+| Deterministic benchmark | VERIFIED | completed successfully |
+| Multipass VM, isolation and cleanup | VERIFIED | latest Multipass evidence |
+| Docker source-repair isolation | VERIFIED | latest Multipass source-repair tests |
+| Feature flags disabled by default | VERIFIED | feature-flag tests and configuration |
+| SARIF/Markdown compatibility | VERIFIED | CLI and scan export tests |
+| Live Semgrep execution | BLOCKED | executable not installed; adapter fallback tested |
+| Dependency-repair success | BLOCKED | approved image present, offline npm cache unavailable; `ENOTCACHED` remains an honest failure |
+| Authenticated browser scan-to-report journey | BLOCKED | local New review returned `Failed to fetch` |
+| Cloud-provider repair approval/export | NOT ATTEMPTED | no external provider or source transmission used |
+
+Phase 5 remains `IN_PROGRESS`. The evidence supports a verified local/VM test result, not a production-readiness claim, because live Semgrep, dependency repair success and the browser journey remain unverified.

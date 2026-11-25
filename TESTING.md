@@ -63,3 +63,12 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - Python suite: 15 passed. Node suite: 124 total, 121 passed, 3 failed. Deterministic benchmark passed. Self-healing pass runner completed and preserved its non-success statuses.
 - The three Node failures are in `tests/source-repair.test.mjs` and concern returned statuses (`NEEDS_DEVELOPER_REVIEW` versus expected `VERIFIED`/`FAILED`, and `incomplete` versus expected `unresolved`). They are not runtime failures.
 - VM cleanup passed; no instances remained.
+
+## Final Phase 5 release-readiness audit — 2026-11-25
+
+- Host retest: Node 124/124, Python 15/15, deterministic benchmark and `git diff --check` passed.
+- Latest Multipass evidence remains fully green for Ubuntu 26.04.1 ARM64, including Docker isolation and original-repository protection.
+- Live Semgrep remains unverified because no executable is installed; adapter, normalization, unavailable handling and AST fallback tests passed.
+- The approved Docker image is present with the expected ARM64 content ID, but dependency repair still requires an offline npm cache and reports `ENOTCACHED` honestly.
+- Authenticated Brave reached New review, but starting the local review returned `Failed to fetch`; no browser repair or report export is claimed.
+- Evidence: `testing/results/phase5-release-audit-20261125T083000Z/`.
