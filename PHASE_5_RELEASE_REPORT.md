@@ -104,3 +104,14 @@ Evidence: `testing/results/phase5-release-audit-20261125T083000Z/`.
 | Cloud-provider repair approval/export | NOT ATTEMPTED | no external provider or source transmission used |
 
 Phase 5 remains `IN_PROGRESS`. The evidence supports a verified local/VM test result, not a production-readiness claim, because live Semgrep, dependency repair success and the browser journey remain unverified.
+
+## Final blocker-resolution attempt — 2026-11-25
+
+Evidence: `testing/results/phase5-blocker-resolution-20261125T084500Z/`.
+
+- Semgrep remains `BLOCKED`: the executable is absent and the repository does not pin a supported installation source. No arbitrary host package was installed.
+- Dependency repair remains `BLOCKED`: the approved ARM64 image is intact, but its npm cache has zero entries and the controlled fixture requires `lodash@4.17.20`. Network remained disabled.
+- Browser workflow remains `BLOCKED`: the first failure was a stopped backend (`/api/health` and `/api/auth/me` could not connect). Starting `npm start` made the backend healthy, but the browser automation session became unavailable before an authenticated scan completed.
+- Regression baseline remains verified: Node 124/124, Python 15/15, deterministic benchmark completed, and `git diff --check` passed.
+
+Phase 5 remains `IN_PROGRESS`; no blocker was converted into a false pass.

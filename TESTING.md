@@ -72,3 +72,10 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - The approved Docker image is present with the expected ARM64 content ID, but dependency repair still requires an offline npm cache and reports `ENOTCACHED` honestly.
 - Authenticated Brave reached New review, but starting the local review returned `Failed to fetch`; no browser repair or report export is claimed.
 - Evidence: `testing/results/phase5-release-audit-20261125T083000Z/`.
+
+## Final blocker-resolution attempt — 2026-11-25
+
+- Semgrep live execution was not installed because no pinned project installation method exists; installing an arbitrary host package would not be reproducible. Adapter and unavailable fallback tests remain the verified coverage.
+- The approved Docker image was inspected without changing it. Its npm cache contains zero entries, while the controlled dependency fixture requires `lodash@4.17.20`; offline repair therefore remains an honest `ENOTCACHED` blocker.
+- Browser diagnosis found the first `Failed to fetch` was caused by no backend listener on port 4173. `npm start` restored `/api/health`, but the browser automation session became unavailable before the authenticated journey could be rerun.
+- Evidence: `testing/results/phase5-blocker-resolution-20261125T084500Z/`.

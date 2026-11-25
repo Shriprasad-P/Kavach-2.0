@@ -22,3 +22,5 @@ This document describes source-level controls. It is not a claim that the platfo
 The final audit re-ran 124 Node tests and 15 Python self-healing tests successfully. Multipass evidence verifies non-root, network-disabled, read-only Docker source testing with resource limits and original-repository protection. No automatic patch execution or unresolved-to-`VERIFIED` path was introduced.
 
 Live Semgrep, dependency-repair success without the required offline npm cache, and the authenticated browser journey remain unverified. These limitations do not justify weakening isolation or approval controls.
+
+The blocker-resolution attempt preserved those boundaries: no arbitrary Semgrep installation, image replacement, network-enabled repair, automatic approval, or source-repository mount was used. The browser failure was recorded as an unavailable runtime/session condition rather than bypassed.
