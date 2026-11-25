@@ -24,3 +24,5 @@ The final audit re-ran 124 Node tests and 15 Python self-healing tests successfu
 Live Semgrep, dependency-repair success without the required offline npm cache, and the authenticated browser journey remain unverified. These limitations do not justify weakening isolation or approval controls.
 
 The blocker-resolution attempt preserved those boundaries: no arbitrary Semgrep installation, image replacement, network-enabled repair, automatic approval, or source-repository mount was used. The browser failure was recorded as an unavailable runtime/session condition rather than bypassed.
+
+The authorized cache test preserved the same boundaries: the npm cache was mounted read-only, copied only into the disposable container's writable temporary filesystem, and all repair commands ran with `network=none`, non-root UID, read-only root, dropped capabilities and resource limits. An unresolved rescan remained non-success.

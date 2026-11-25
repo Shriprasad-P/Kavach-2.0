@@ -115,3 +115,12 @@ Evidence: `testing/results/phase5-blocker-resolution-20261125T084500Z/`.
 - Regression baseline remains verified: Node 124/124, Python 15/15, deterministic benchmark completed, and `git diff --check` passed.
 
 Phase 5 remains `IN_PROGRESS`; no blocker was converted into a false pass.
+
+## Authorized operations — 2026-11-25
+
+Evidence: `testing/results/phase5-authorized-operations-20261125T090500Z/`.
+
+- Semgrep live verification is `BLOCKED`: Python 3.15 is unsupported by the pinned ARM64 wheel, Python 3.13 is available, but the 53.7 MB official wheel download stalled before completion. Adapter and unavailable-path tests passed.
+- Offline dependency execution is `VERIFIED`: exact npm integrity for lodash 4.17.20 matched, the fixed target 4.17.21 was cached with the Docker runtime, and the cache was used read-only with network disabled. The eligible fixture remained `PARTIALLY_VERIFIED` because its rescan still matched the original advisory; no false success was reported.
+- Browser E2E remains `BLOCKED` because the authenticated browser automation session was unavailable. No approval or report export is claimed.
+- Fresh regression: Node 124/124, Python 15/15, integration 12/12, deterministic benchmark and diff check passed.

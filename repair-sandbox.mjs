@@ -93,17 +93,19 @@ async function diffText(root) {
   return (result.stdout || result.stderr || "").slice(0, MAX_OUTPUT);
 }
 
-async function runRepairContainerCommand(root, status, command) {
+async function runRepairContainerCommand(root, status, command, npmCache = "") {
   const name = "kavach-repair-" + crypto.randomUUID().replaceAll("-", "").slice(0, 20);
+  const cacheMount = npmCache ? ["--mount", `type=bind,src=${npmCache},dst=/npm-cache,readonly`] : [];
+  const isolatedCommand = npmCache ? `mkdir -p /tmp/npm-cache && cp -a /npm-cache/. /tmp/npm-cache/ && npm_config_cache=/tmp/npm-cache ${command}` : command;
   const args = [
     "run", "--rm", "--pull=never", "--name", name,
     "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "--memory=768m", "--memory-swap=768m", "--cpus=1", "--pids-limit=96",
     "--ulimit", "nofile=128:128", "--ulimit", "fsize=10485760:10485760", "--user=65532:65532",
-    "--stop-timeout=2", "--mount", `type=bind,src=${root},dst=/repair`,
+    "--stop-timeout=2", "--mount", `type=bind,src=${root},dst=/repair`, ...cacheMount,
     "--workdir=/repair", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777",
     "--entrypoint", "/bin/sh", status.imageId,
-    "-c", command
+    "-c", isolatedCommand
   ];
   const result = await run("docker", args, { timeoutMs: MAX_SECONDS * 1000 });
   return {
@@ -114,7 +116,7 @@ async function runRepairContainerCommand(root, status, command) {
   };
 }
 
-async function runRepairContainer(root, status, hasBuildScript) {
+async function runRepairContainer(root, status, hasBuildScript, npmCache = "") {
   const checks = [];
   const record = (name, result, detail = result.detail) => {
     checks.push({
@@ -126,20 +128,20 @@ async function runRepairContainer(root, status, hasBuildScript) {
       detail
     });
   };
-  const lockfile = await runRepairContainerCommand(root, status, "npm install --package-lock-only --ignore-scripts --offline --no-audit --no-fund");
+  const lockfile = await runRepairContainerCommand(root, status, "npm install --package-lock-only --ignore-scripts --offline --no-audit --no-fund", npmCache);
   record("lockfile-consistency", lockfile);
   if (lockfile.status !== "passed") return { status: "failed", detail: lockfile.detail, checks };
-  const install = await runRepairContainerCommand(root, status, "npm ci --ignore-scripts --offline --no-audit --no-fund");
+  const install = await runRepairContainerCommand(root, status, "npm ci --ignore-scripts --offline --no-audit --no-fund", npmCache);
   record("dependency-installation", install);
   if (install.status !== "passed") return { status: "failed", detail: install.detail, checks };
-  const compatibility = await runRepairContainerCommand(root, status, "npm ls --package-lock-only --all --json");
+  const compatibility = await runRepairContainerCommand(root, status, "npm ls --package-lock-only --all --json", npmCache);
   record("dependency-compatibility", compatibility);
   if (compatibility.status !== "passed") return { status: "failed", detail: compatibility.detail, checks };
-  const tests = await runRepairContainerCommand(root, status, "npm test --ignore-scripts");
+  const tests = await runRepairContainerCommand(root, status, "npm test --ignore-scripts", npmCache);
   record("existing-project-tests", tests);
   if (tests.status !== "passed") return { status: "failed", detail: tests.detail, checks };
   if (hasBuildScript) {
-    const build = await runRepairContainerCommand(root, status, "npm run build");
+    const build = await runRepairContainerCommand(root, status, "npm run build", npmCache);
     record("build-validation", build);
     if (build.status !== "passed") return { status: "failed", detail: build.detail, checks };
   } else {
@@ -244,7 +246,8 @@ export async function executeApprovedDependencyRepair({ files, proposal, rescan 
     for (const rel of staged.paths) await fs.chmod(path.join(root, ...rel.split("/")), 0o666).catch(() => {});
     let packageDocument = {};
     try { packageDocument = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")); } catch {}
-    const dockerCheck = await runRepairContainer(root, status, typeof packageDocument.scripts?.build === "string" && packageDocument.scripts.build.trim().length > 0);
+    const npmCache = typeof process.env.KAVACH_OFFLINE_NPM_CACHE === "string" ? process.env.KAVACH_OFFLINE_NPM_CACHE.trim() : "";
+    const dockerCheck = await runRepairContainer(root, status, typeof packageDocument.scripts?.build === "string" && packageDocument.scripts.build.trim().length > 0, npmCache);
     checks.push(...(dockerCheck.checks || []));
     if (dockerCheck.status !== "passed") return { status: "FAILED", patch: { ...change, diff }, checks, verification: { state: "failed", reason: dockerCheck.detail }, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
     const verification = await rescan(root);

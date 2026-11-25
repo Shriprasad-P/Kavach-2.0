@@ -79,3 +79,11 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - The approved Docker image was inspected without changing it. Its npm cache contains zero entries, while the controlled dependency fixture requires `lodash@4.17.20`; offline repair therefore remains an honest `ENOTCACHED` blocker.
 - Browser diagnosis found the first `Failed to fetch` was caused by no backend listener on port 4173. `npm start` restored `/api/health`, but the browser automation session became unavailable before the authenticated journey could be rerun.
 - Evidence: `testing/results/phase5-blocker-resolution-20261125T084500Z/`.
+
+## Authorized Phase 5 operations — 2026-11-25
+
+- Semgrep installation was attempted in isolated Python environments. Python 3.15 is unsupported by the pinned wheel, and the Python 3.13 download stalled; live execution remains blocked.
+- Exact `lodash@4.17.20` npm integrity was verified. The matching Docker-runtime cache also contains fixed target `4.17.21`. With the cache mounted read-only and copied to writable `/tmp`, network-disabled dependency installation and compatibility checks passed.
+- The vulnerable fixture correctly remained `PARTIALLY_VERIFIED` because its rescan still found the original advisory. The intentional test-failure fixture correctly remained `FAILED`.
+- Node 124/124, Python 15/15, integration 12/12, deterministic benchmark and `git diff --check` passed.
+- Evidence: `testing/results/phase5-authorized-operations-20261125T090500Z/` and `testing/results/2026-11-25T08-54-12-148Z/`.
