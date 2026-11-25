@@ -48,6 +48,14 @@ Phase 6 evidence:
 
 New features remain disabled by default.
 
+## Current execution audit — 2026-11-25
+
+The current repository is beyond the historical status above. Fresh verification passed 124 Node tests, 15 Python self-healing tests, the deterministic benchmark, Docker Compose validation, and 12 ADK/feature/Semgrep adapter tests. The latest Multipass run also passed its complete VM verification.
+
+Phase 5 remains `IN_PROGRESS`, not because of a known core regression, but because three environment-dependent checks remain unverified: live Semgrep, successful offline dependency repair with the approved image, and an authenticated browser scan-to-report journey. Google ADK live cloud execution separately requires credentials and explicit consent.
+
+Detailed evidence: `testing/results/phase5-complete-execution-audit-20261125T090000Z/`.
+
 Multipass verification update on 2026-11-24: daemon restart recovery, metadata refresh, Canonical image checksum verification, Ubuntu 24.04 ARM64 boot, resource allocation, no-host-mount isolation check and VM cleanup all passed. The actual in-VM Kavach run executed 104 Node tests with 96 passed and 8 failed. Ubuntu supplied Node.js 18 although the project requires Node.js >=22, so the application suite is not verified in Multipass. The harness archive was corrected to include all root modules, benchmark files, vendor validation files and no macOS resource-fork entries.
 
 Multipass runtime correction update: the harness now installs and verifies Node.js v22.14.0 ARM64. The final VM run passed 15 Python tests and the deterministic benchmark; 124 Node tests ran with 121 passed and 3 application-level source-repair assertion failures. VM isolation, resource limits, cleanup and host repository protection passed. Phase 5 remains IN_PROGRESS pending resolution of those three application failures.
