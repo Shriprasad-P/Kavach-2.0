@@ -69,6 +69,10 @@ multipass exec "$VM_NAME" -- env "DOCKER_IMAGE=$DOCKER_IMAGE" "PINNED_DOCKER_IMA
   grep "  node-v${NODE_VERSION}-linux-${NODE_ARCH}\\.tar\\.xz$" SHASUMS256.txt | sha256sum -c -
   sudo tar -xJf "node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -C /opt
   sudo ln -sfn "/opt/node-v${NODE_VERSION}-linux-${NODE_ARCH}" /opt/kavach-node
+  sudo ln -sfn /opt/kavach-node/bin/node /usr/local/bin/node
+  sudo ln -sfn /opt/kavach-node/bin/npm /usr/local/bin/npm
+  sudo ln -sfn /opt/kavach-node/bin/npx /usr/local/bin/npx
+  sudo ln -sfn /opt/kavach-node/bin/corepack /usr/local/bin/corepack
   export PATH="/opt/kavach-node/bin:$PATH"
   node --version
   npm --version
