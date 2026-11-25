@@ -188,6 +188,16 @@ export async function executeApprovedSourceRepair({ files, proposal, rescan = as
     const change = await applySourcePatch(root, proposal);
     checks.push({ name: "isolated-workspace", status: "passed", mandatory: true, actualResult: `${staged.paths.length} files copied`, evidenceLocation: "repair-attempt.checks[isolated-workspace]", detail: `${staged.paths.length} files copied into a disposable workspace.` });
     checks.push({ name: "source-patch-structure", status: "passed", mandatory: true, actualResult: `patched ${change.path}`, evidenceLocation: "repair-attempt.patch", detail: `The exact source replacement was applied to ${change.path}.` });
+    await fs.chmod(root, 0o755);
+    for (const rel of staged.paths) {
+      const parts = rel.split("/");
+      let parent = root;
+      for (const part of parts.slice(0, -1)) {
+        parent = path.join(parent, part);
+        await fs.chmod(parent, 0o755);
+      }
+      await fs.chmod(path.join(root, ...parts), 0o644);
+    }
     const status = await dockerSandboxStatus();
     if (status.state !== "ready") {
       checks.push({ name: "source-project-tests", status: "blocked", mandatory: true, actualResult: status.message, evidenceLocation: "repair-attempt.checks[source-project-tests]", detail: status.message });

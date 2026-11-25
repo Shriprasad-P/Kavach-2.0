@@ -41,6 +41,13 @@ Gemini CLI was not installed and Codex CLI was not invoked. No external provider
 - A second Multipass attempt reproduced the image hash mismatch with a different actual digest and exit code `2`; no instance remained.
 - Post-refresh Multipass attempt reproduced the mismatch with actual digest `ac0c7e17...ab9b`; daemon URL/hash evidence is preserved in `testing/results/multipass-image-blocker-20261124.md`.
 
+### Multipass final verification — 2026-11-25
+
+- Ubuntu 26.04.1 ARM64 VM, Node.js 22.14.0 and npm 10.9.2 were verified.
+- Both source-repair tests that previously failed inside the VM passed after fixing disposable workspace permissions. The root cause was mode `0700` on the workspace root, which blocked Docker UID `65532` from reading `/repair/package.json`.
+- The fix uses `0755` directories and `0644` staged files only inside the disposable workspace. Docker remains read-only, network-disabled, non-root, capability-dropped and resource-limited.
+- Full Node suite: 124/124 passed. Python suite: 15/15 passed. Deterministic benchmark passed. Repeated self-healing passes exited 0. Evidence: `testing/results/multipass-20261125T080054Z/`.
+
 ## Multipass verification after manual daemon restart
 
 - `multipass version`, QEMU driver check and `multipass find --force-update 24.04`: PASSED.
