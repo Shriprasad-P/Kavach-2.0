@@ -4,7 +4,7 @@ This directory contains a host-side launcher for a disposable Ubuntu VM. It deli
 
 ## Proposed VM
 
-- Ubuntu 24.04 LTS
+- Ubuntu 26.04 LTS
 - 4 vCPUs
 - 8 GiB RAM
 - 20 GiB disk

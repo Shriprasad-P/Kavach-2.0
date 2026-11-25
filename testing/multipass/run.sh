@@ -32,7 +32,7 @@ if ! command -v multipass >/dev/null 2>&1; then
 fi
 
 if ! multipass info "$VM_NAME" >/dev/null 2>&1; then
-  multipass launch 24.04 --name "$VM_NAME" --cpus 2 --memory 4G --disk 20G
+  multipass launch 26.04 --name "$VM_NAME" --cpus 2 --memory 4G --disk 20G
   CREATED_VM=1
 fi
 
