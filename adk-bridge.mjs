@@ -75,12 +75,14 @@ function validateAttackPath(raw, input) {
 }
 
 function validateFix(raw, input) {
-  const value = parseAgentJson(raw, ["explanation", "affected_files", "unified_diff", "tests", "risks"], "Fix Generation Agent");
-  if (!Array.isArray(value.affected_files) || typeof value.unified_diff !== "string" || !Array.isArray(value.tests) || !Array.isArray(value.risks)) throw new Error("Fix Generation Agent returned invalid fields.");
+  const value = parseAgentJson(raw, ["explanation", "affected_files", "unified_diff", "old_text", "new_text", "tests", "risks"], "Fix Generation Agent");
+  if (!Array.isArray(value.affected_files) || typeof value.unified_diff !== "string" || typeof value.old_text !== "string" || typeof value.new_text !== "string" || !Array.isArray(value.tests) || !Array.isArray(value.risks)) throw new Error("Fix Generation Agent returned invalid fields.");
   const allowed = new Set(input.files.map(file => file.path));
   const affectedFiles = value.affected_files.map(item => safePath(item)).filter(Boolean);
-  if (!affectedFiles.length || affectedFiles.some(item => !allowed.has(item))) throw new Error("The proposed patch targets a file outside the scanned snapshot.");
-  return { explanation: text(value.explanation, 1600), affected_files: affectedFiles, unified_diff: text(value.unified_diff, 24000), tests: value.tests.map(item => text(item, 320)).filter(Boolean).slice(0, 12), risks: value.risks.map(item => text(item, 320)).filter(Boolean).slice(0, 12), approval_required: true };
+  const target = affectedFiles.length === 1 ? input.files.find(file => file.path === affectedFiles[0]) : null;
+  if (!target || !allowed.has(affectedFiles[0])) throw new Error("The proposed patch must target exactly one file in the scanned snapshot.");
+  if (!value.old_text || !value.new_text || value.old_text === value.new_text || value.old_text.length > 12000 || value.new_text.length > 12000 || target.content.split(value.old_text).length !== 2) throw new Error("The proposed exact source replacement must match the scanned file exactly once.");
+  return { explanation: text(value.explanation, 1600), affected_files: affectedFiles, unified_diff: text(value.unified_diff, 24000), old_text: value.old_text, new_text: value.new_text, tests: value.tests.map(item => text(item, 320)).filter(Boolean).slice(0, 12), risks: value.risks.map(item => text(item, 320)).filter(Boolean).slice(0, 12), approval_required: true };
 }
 
 export async function runAdkWorkflow({ input, callModel, timeoutMs = 30_000 }) {

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { executeApprovedDependencyRepair } from "../repair-sandbox.mjs";
 import { runSelfHealingPython } from "../self-healing.mjs";
 import { scanProject } from "../server.mjs";
+import { advisoryFindingEvidence, matchingAdvisoryFindings } from "../repair-verification.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_ROOT = path.join(ROOT, "self-healing-fixtures");
@@ -109,9 +110,9 @@ async function runFixture(name, maxPasses, maxRetries) {
       rescan: async repairedRoot => {
         try {
           const result = await scanProject({ target: repairedRoot, label: `${name} repair rescan`, osv: true, dockerTests: false });
-          const sameAdvisory = (result.cveFindings || []).some(item => (item.id === definition.finding.id || item.advisoryId === definition.finding.advisoryId) && item.package === definition.finding.package);
+          const remainingFindings = matchingAdvisoryFindings(result.cveFindings, definition.finding);
           if (result.cveLookup?.state !== "complete") return { state: "incomplete", message: result.cveLookup?.message || "OSV rescan did not complete." };
-          return { state: sameAdvisory ? "unresolved" : "verified", message: sameAdvisory ? "The original advisory still matched." : "The original advisory did not match after the isolated repair.", scanId: result.id, summary: result.summary };
+          return { state: remainingFindings.length ? "unresolved" : "verified", message: remainingFindings.length ? "The original advisory still matched." : "The original advisory did not match after the isolated repair.", scanId: result.id, summary: result.summary, remainingFindings: advisoryFindingEvidence(remainingFindings) };
         } catch (error) {
           return { state: "incomplete", message: clean(error.message || "The repaired workspace could not be rescanned.") };
         }

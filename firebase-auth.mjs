@@ -13,10 +13,21 @@ function settings() {
   };
 }
 
+export function firebaseValueConfigured(value) {
+  const normalized = String(value || "").trim();
+  return normalized.length > 0 && !/^(?:your[-_]|change[-_]?this|replace[-_]?me|placeholder\b)/i.test(normalized);
+}
+
+export function localScanBypassEnabled(env = process.env) {
+  return String(env.NODE_ENV || "").toLowerCase() !== "production"
+    && ["1", "true", "yes", "on"].includes(String(env.KAVACH_LOCAL_SCAN_BYPASS || "").trim().toLowerCase());
+}
+
 export function firebaseClientConfig() {
   const config = settings();
   return {
-    configured: Boolean(config.projectId && config.apiKey && config.authDomain && config.appId),
+    configured: [config.projectId, config.apiKey, config.authDomain, config.appId].every(firebaseValueConfigured),
+    localScanBypass: localScanBypassEnabled(),
     ...config
   };
 }

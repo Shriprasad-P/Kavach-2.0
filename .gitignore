@@ -7,6 +7,9 @@ node_modules/
 .fieldnote-postgres/
 .kavach/
 .firebase/
+.venv-semgrep/
+.venv-adk/
+.cache/kavach-offline-npm/
 *.log
 *service-account*.json
 *-firebase-adminsdk-*.json

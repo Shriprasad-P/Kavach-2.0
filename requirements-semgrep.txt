@@ -1,0 +1,2 @@
+# Optional live Semgrep engine. Python 3.12 is the verified runtime on macOS ARM64.
+semgrep==1.187.0

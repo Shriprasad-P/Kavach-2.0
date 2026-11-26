@@ -1,2 +1,2 @@
-# Optional local ADK bridge dependency. Install in a project virtual environment.
-google-adk==2.15.0
+# Google's ADK plus its OpenAI-compatible local model adapter for Ollama.
+google-adk[openai]==2.15.0

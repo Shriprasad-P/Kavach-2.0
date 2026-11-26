@@ -29,7 +29,7 @@ function parseArgs(argv) {
   ]);
   const flags = new Map([
     ["--docker-tests", "dockerTests"], ["--docker-probes", "dockerProbes"], ["--osv", "osv"],
-    ["--confirmed-only", "confirmedOnly"], ["--require-complete", "requireComplete"], ["--postgres-cache", "postgresCache"]
+    ["--confirmed-only", "confirmedOnly"], ["--require-complete", "requireComplete"], ["--postgres-cache", "postgresCache"], ["--allow-cloud-processing", "cloudConsent"]
   ]);
   for (let index = 2; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -164,6 +164,7 @@ async function run(options) {
     provider: options.provider || "",
     model: options.model || "",
     modelBase: options.modelBase || "",
+    cloudConsent: options.cloudConsent === true,
     dockerTests: options.dockerTests === true,
     dockerProbes: options.dockerProbes === true,
     osv: options.osv === true,
