@@ -81,16 +81,25 @@ function validateFix(raw, input) {
   const risks = Array.isArray(value.risks) ? value.risks : [];
   let unifiedDiff;
   let affectedFiles;
-  if (Array.isArray(value.edits) && value.edits.length) {
-    // Preferred format: exact find/replace edits; Kavach builds the diff.
-    const built = diffFromEdits(input.files, value.edits);
+  let edits = Array.isArray(value.edits) && value.edits.length ? value.edits : null;
+  if (!edits && typeof value.old_text === "string" && typeof value.new_text === "string") {
+    // Single exact replacement format: one affected file, old_text must occur exactly once.
+    const declared = (Array.isArray(value.affected_files) ? value.affected_files : []).map(item => safePath(item)).filter(Boolean);
+    const target = declared.length === 1 ? input.files.find(file => file.path === declared[0]) : null;
+    if (!target) throw new Error("The proposed patch must target exactly one file in the scanned snapshot.");
+    if (!value.old_text || !value.new_text || value.old_text === value.new_text || value.old_text.length > 12000 || value.new_text.length > 12000 || target.content.split(value.old_text).length !== 2) throw new Error("The proposed exact source replacement must match the scanned file exactly once.");
+    edits = [{ file: target.path, find: value.old_text, replace: value.new_text }];
+  }
+  if (edits) {
+    // Preferred: exact find/replace edits; Kavach builds the diff.
+    const built = diffFromEdits(input.files, edits);
     unifiedDiff = built.unified_diff;
     affectedFiles = built.affected_files;
   } else if (typeof value.unified_diff === "string" && value.unified_diff.trim()) {
     unifiedDiff = value.unified_diff;
     affectedFiles = (Array.isArray(value.affected_files) ? value.affected_files : []).map(item => safePath(item)).filter(Boolean);
   } else {
-    throw new Error("Fix Generation Agent returned neither edits nor a unified diff.");
+    throw new Error("Fix Generation Agent returned neither edits, an exact replacement, nor a unified diff.");
   }
   const allowed = new Set(input.files.map(file => file.path));
   // The patch must apply cleanly to the exact snapshot the agent saw; otherwise the agent is asked again.
@@ -100,7 +109,10 @@ function validateFix(raw, input) {
   if (touched.some(item => !allowed.has(item)) || touched.some(item => !affectedFiles.includes(item))) throw new Error("The proposed patch targets a file outside the scanned snapshot or one it did not declare.");
   if (Buffer.byteLength(unifiedDiff, "utf8") > 24000) throw new Error("The proposed patch exceeds the bounded diff size.");
   if (input.priorDiff && unifiedDiff.trim() === input.priorDiff.trim()) throw new Error("This is exactly the fix that already failed verification. Change the approach.");
-  return { explanation: text(value.explanation, 1600), affected_files: touched, unified_diff: unifiedDiff, tests: tests.map(item => text(item, 320)).filter(Boolean).slice(0, 12), risks: risks.map(item => text(item, 320)).filter(Boolean).slice(0, 12), approval_required: true };
+  const fix = { explanation: text(value.explanation, 1600), affected_files: touched, unified_diff: unifiedDiff, tests: tests.map(item => text(item, 320)).filter(Boolean).slice(0, 12), risks: risks.map(item => text(item, 320)).filter(Boolean).slice(0, 12), approval_required: true };
+  // A single edit is also exposed as old_text/new_text for the built-in source repair handler.
+  if (edits && edits.length === 1) { fix.old_text = edits[0].find; fix.new_text = edits[0].replace; }
+  return fix;
 }
 
 const FIX_ATTEMPTS = 3;

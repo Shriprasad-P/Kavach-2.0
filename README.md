@@ -60,6 +60,7 @@ Kavach is a review aid, not a certification service. A clean or complete run doe
 - OSV's batch and vulnerability-detail APIs for optional exact-version dependency matching.
 - Optional Ollama, Apple MLX-compatible, Apple Foundation Models-compatible, Codex CLI, or Gemini CLI model providers.
 - Vendored Cloudflare findings and coverage-ledger validators, plus SARIF 2.1.0 generation.
+- Optional Google ADK Python runtime for local Ollama-assisted source repair proposals.
 
 There is no application build step, frontend bundler, or separate migration framework in this repository.
 
@@ -91,7 +92,7 @@ npm start
 ```
 
 1. **Configure.** Open `.env` and fill in your Firebase web-app values. `.env` is git-ignored and must never be committed. If you change `POSTGRES_PASSWORD`, keep the password in `DATABASE_URL` in sync.
-2. **Database.** Docker Compose exposes PostgreSQL only on `127.0.0.1:54329`. If a local PostgreSQL server is already running, set `DATABASE_URL` to its loopback address instead.
+2. **Database.** Docker Compose exposes PostgreSQL on `127.0.0.1:${POSTGRES_PORT:-54329}`. If that port is occupied, choose a free `POSTGRES_PORT` in `.env` and use the same port in `DATABASE_URL`.
 3. **Sandbox image.** If Docker checks are needed, Kavach never downloads images automatically. Pull the default image once: `docker pull node:22-alpine`.
 4. **Open** [http://localhost:4173](http://localhost:4173), create a Firebase account, verify its email, then sign in.
 
@@ -111,12 +112,32 @@ Copy `.env.example` to `.env`. The `.env` file is ignored by Git and must not be
 | `POSTGRES_DB` | Local PostgreSQL database name | `fieldnote` in Compose |
 | `POSTGRES_USER` | Local PostgreSQL user | `fieldnote` in Compose |
 | `POSTGRES_PASSWORD` | Local PostgreSQL password | Required by Compose; use a local secret |
-| `DATABASE_URL` | PostgreSQL connection URL | Must resolve to `localhost`, `127.0.0.1`, or `::1` |
+| `POSTGRES_PORT` | Local PostgreSQL host port | Defaults to `54329`; change it if another local service uses that port |
+| `DATABASE_URL` | PostgreSQL connection URL | Must resolve to `localhost`, `127.0.0.1`, or `::1`, and use the selected host port |
 | `FIELDNOTE_LOCAL_MODEL_TIMEOUT_MS` | Local model request timeout | 30 seconds to 10 minutes; default 5 minutes |
 | `FIELDNOTE_OLLAMA_NUM_CTX` | Ollama context window | 2,048 to 65,536 tokens; default 8,192 |
 | `AUDIT_DOCKER_IMAGE` | Optional local Docker image reference | Defaults to `node:22-alpine`; image must already exist locally |
+| `KAVACH_SEMGREP_BIN` | Optional Semgrep executable path | Defaults to `semgrep` on `PATH`; may point to `.venv-semgrep/bin/semgrep` |
+| `KAVACH_SEMGREP_CONFIG` | Semgrep ruleset | Defaults to `p/security-audit`; use an explicit ruleset because `auto` is incompatible with metrics disabled |
+| `KAVACH_ADK_RUNTIME` | Google ADK runtime selection | `local` uses Google's ADK Runner with loopback Ollama; `false` uses the provider bridge |
+| `KAVACH_PYTHON` | Python used for ADK checks and execution | `.venv-adk/bin/python` after the setup script |
+| `KAVACH_OFFLINE_NPM_CACHE` | Optional npm cache for isolated dependency repair | Path to a dedicated cache folder; mounted read-only into Docker, then copied into the temporary container workspace |
+| `KAVACH_LOCAL_SCAN_BYPASS` | Temporary local scan access | `true` skips Firebase sign-in only for starting, polling, and cancelling scans when `NODE_ENV` is not `production`; report history and repair/approval routes still require Firebase. Default `false`. |
+
+### Optional live Semgrep setup
+
+The Semgrep adapter is disabled by default. Python 3.12 is the verified runtime for the pinned Semgrep release on macOS ARM64; Python 3.15 has no compatible wheel, and Python 3.13 package downloads may stall on some networks.
+
+```sh
+# Install Python 3.12 first, then:
+bash scripts/setup-semgrep.sh
+```
+
+Set `KAVACH_SEMGREP=true`, `KAVACH_SEMGREP_BIN=.venv-semgrep/bin/semgrep`, and `KAVACH_SEMGREP_CONFIG=p/security-audit` in `.env`, then restart the server. The `.env` file stays local and is not modified by the setup script.
 
 The Firebase web API key is client configuration, not a Firebase Admin service-account credential. It is returned to the local browser by `/api/auth/config` for the Firebase Auth REST calls, but it must not be committed to this repository. Firebase restrictions and credential rotation remain the owner's responsibility.
+
+Dependency repair verification runs with Docker networking disabled. To seed a dedicated cache for an exact proposed package version, run `npm cache add <package>@<fixed-version> --cache .cache/kavach-offline-npm --ignore-scripts --no-audit --no-fund`, then set `KAVACH_OFFLINE_NPM_CACHE=.cache/kavach-offline-npm` in `.env`. The cached package is copied into the disposable container; an empty cache fails verification safely with `ENOTCACHED`.
 
 ## System Architecture
 
@@ -197,7 +218,7 @@ Project source stays on your device, except for selected excerpts sent to the mo
 
 ## Model Providers
 
-Choose Ollama, Apple MLX, Apple Foundation Models, Codex CLI, or Gemini CLI in the workspace. The local providers require a service already running on loopback; Kavach does not install models or start model servers.
+Choose Ollama, Apple MLX, Apple Foundation Models, Codex CLI, or Gemini CLI in the workspace. The local providers require a service already running on loopback; Kavach does not install models or start model servers. Codex CLI requires `codex login` in Terminal. Check **Allow cloud processing for reviews and repair analysis** before a scan sends source excerpts to Codex CLI or Gemini CLI; local providers keep processing on the device.
 
 | Provider | Endpoint / invocation | Notes |
 |---|---|---|
@@ -251,6 +272,8 @@ Kavach checks that Docker is connected to a local Unix socket and pins each run 
 
 ## Firebase Auth and Firestore
 
+For the client project setup checklist, see [`docs/FIREBASE_AUTH_SETUP.md`](docs/FIREBASE_AUTH_SETUP.md).
+
 - **Authentication.** Email/password sign-in uses Firebase Authentication for the project configured in `.env`. Accounts must verify their email. The browser keeps the Firebase session for the current browser session only, and the local server verifies Firebase ID tokens before granting access to PostgreSQL history or starting a review.
 - **Resuming reviews.** A pending review ID is kept in tab session storage so the same account can resume polling after signing in again. No token or source files are stored there.
 - **Firestore.** One small preferences document per account is stored at `fieldnoteProfiles/{uid}`, containing only the selected model settings and review options. Rules allow an email-verified user to read and update only their own document; every other path is denied. Source files, findings, reports, and Git addresses are never written to Firestore.
@@ -263,6 +286,7 @@ The CLI uses the same scan pipeline without starting the web server or Firebase 
 - PostgreSQL history is off by default. `--postgres-cache` opts local-folder scans into hash-based reuse with a PostgreSQL service on this device.
 - Local folders are read without following symlinks, special files are skipped, and the same file-count, file-size, and total-size limits as the workspace apply.
 - Model output, OSV package/version requests, and Docker probes are optional and controlled by explicit flags.
+- For Codex CLI or Gemini CLI, add `--allow-cloud-processing` to authorize sending selected source excerpts to the signed-in provider; Ollama and other local providers do not require it.
 - Without a model provider, Kavach still runs deterministic checks and labels the six-phase review **incomplete**. It never presents that as a completed AI review.
 
 ```sh
@@ -295,6 +319,8 @@ Dependency severity is a broad OSV-derived label. Kavach first uses an advisory 
 ## Self-Healing Engine
 
 Kavach includes a narrow, approval-gated self-healing workflow for confirmed OSV-backed npm dependency findings. It validates the finding and exact fixed version in a Python engine, optionally asks the selected existing model provider for a plain-English explanation, creates a disposable repair workspace, runs bounded Docker verification, rescans with Kavach, and stores the repair report in PostgreSQL. It does not modify or merge into the original repository. See [SELF_HEALING.md](SELF_HEALING.md) for the supported scope, routes, tests, and current limitations.
+
+For source findings, the “Analyze with ADK” and “Propose fix with ADK” actions use Google's `google-adk` Python runtime with a local Ollama model when Ollama is selected. The ADK path sends prompts and source only to the loopback Ollama server; it has no source-upload tool and cannot edit files. Install the pinned runtime with `bash scripts/setup-adk.sh`, set `KAVACH_PYTHON=.venv-adk/bin/python` in `.env`, select Ollama, and restart Kavach. A source fix must target one scanned file and provide an exact old/new replacement. Kavach checks it with the existing source repair handler, then requires developer approval, isolated Docker tests, and a security rescan. The isolated patch is verified in a temporary workspace; it does not overwrite the original project. When another provider is selected, the existing provider agent bridge is used instead and cloud providers require the explicit consent checkbox.
 
 ## Report Outputs
 
@@ -382,7 +408,7 @@ The deterministic baseline does not require a model provider. The model-backed b
 
 ## Troubleshooting
 
-- **PostgreSQL is offline:** run `docker compose up -d postgres`, confirm `DATABASE_URL` points to `127.0.0.1:54329`, and check `curl http://127.0.0.1:4173/api/postgres/status` after starting the server.
+- **PostgreSQL is offline:** run `docker compose up -d postgres`, confirm `DATABASE_URL` uses the configured `POSTGRES_PORT` (default `54329`), and check `curl http://127.0.0.1:4173/api/postgres/status` after starting the server.
 - **Firebase is not configured:** verify all four Firebase variables in `.env`, restart `npm start`, and enable Email/Password Authentication in the Firebase project.
 - **Email sign-in is rejected:** verify the account's email before signing in. The server rejects unverified Firebase ID tokens.
 - **Docker checks are blocked:** start a local Docker daemon and install the selected image with `docker pull node:22-alpine` (or set `AUDIT_DOCKER_IMAGE` to an existing local image). Kavach will not pull it for you.

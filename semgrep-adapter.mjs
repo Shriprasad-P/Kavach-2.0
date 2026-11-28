@@ -1,9 +1,12 @@
 import { spawn } from "node:child_process";
+import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { normalizeFinding } from "./normalized-finding.mjs";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_OUTPUT_BYTES = 2 * 1024 * 1024;
+const DEFAULT_CONFIG = "p/security-audit";
 
 function safeRelative(root, candidate) {
   const absoluteRoot = path.resolve(root);
@@ -39,18 +42,21 @@ export function normalizeSemgrepResults(payload, snapshotRoot, options = {}) {
   return findings;
 }
 
-export function runSemgrep(snapshotRoot, options = {}) {
+export async function runSemgrep(snapshotRoot, options = {}) {
   const timeoutMs = Math.max(1000, Math.min(Number(options.timeoutMs) || DEFAULT_TIMEOUT_MS, 120_000));
   const maxOutputBytes = Math.max(16 * 1024, Math.min(Number(options.maxOutputBytes) || DEFAULT_OUTPUT_BYTES, 8 * 1024 * 1024));
-  const config = String(options.config || "auto");
-  return new Promise(resolve => {
+  const config = String(options.config || DEFAULT_CONFIG);
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "kavach-semgrep-home-"));
+  const certificateBundle = process.env.SSL_CERT_FILE || (process.platform === "darwin" ? "/etc/ssl/cert.pem" : "");
+  try { return await new Promise(resolve => {
     let output = "";
     let errorOutput = "";
     let settled = false;
     const finish = value => { if (!settled) { settled = true; resolve(value); } };
-    const child = spawn("semgrep", ["--json", "--no-git-ignore", "--metrics", "off", "--config", config, snapshotRoot], {
+    const executable = String(options.binary || process.env.KAVACH_SEMGREP_BIN || "semgrep");
+    const child = spawn(executable, ["--json", "--no-git-ignore", "--metrics", "off", "--config", config, snapshotRoot], {
       cwd: snapshotRoot,
-      env: { PATH: process.env.PATH || "/usr/bin:/bin", SEMGREP_SEND_METRICS: "off", SEMGREP_ENABLE_VERSION_CHECK: "0" },
+      env: { PATH: process.env.PATH || "/usr/bin:/bin", HOME: home, ...(certificateBundle ? { SSL_CERT_FILE: certificateBundle } : {}), SEMGREP_SEND_METRICS: "off", SEMGREP_ENABLE_VERSION_CHECK: "0" },
       stdio: ["ignore", "pipe", "pipe"]
     });
     const timer = setTimeout(() => { child.kill("SIGKILL"); finish({ state: "timeout", findings: [], error: "Semgrep exceeded its execution time limit." }); }, timeoutMs);
@@ -76,5 +82,5 @@ export function runSemgrep(snapshotRoot, options = {}) {
         });
       } catch { finish({ state: "error", findings: [], error: "Semgrep returned malformed JSON.", diagnostics: errorOutput.slice(0, 2000) }); }
     });
-  });
+  }); } finally { await fs.rm(home, { recursive: true, force: true }).catch(() => {}); }
 }

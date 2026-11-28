@@ -93,15 +93,15 @@ async function patchPackageJson(root, proposal) {
   return { path: "package.json", from: original, to: JSON.stringify(document, null, 2) + "\n" };
 }
 
-async function diffText(root) {
-  const result = await run("git", ["diff", "--no-index", "--", ".baseline/package.json", "package.json"], { cwd: root, timeoutMs: 10000 });
+async function diffText(root, originalPackageFile) {
+  const result = await run("git", ["diff", "--no-index", "--", originalPackageFile, path.join(root, "package.json")], { cwd: root, timeoutMs: 10000 });
   return (result.stdout || result.stderr || "").slice(0, MAX_OUTPUT);
 }
 
 async function runRepairContainerCommand(root, status, command, npmCache = "") {
   const name = "kavach-repair-" + crypto.randomUUID().replaceAll("-", "").slice(0, 20);
   const cacheMount = npmCache ? ["--mount", `type=bind,src=${npmCache},dst=/npm-cache,readonly`] : [];
-  const isolatedCommand = npmCache ? `mkdir -p /tmp/npm-cache && cp -a /npm-cache/. /tmp/npm-cache/ && npm_config_cache=/tmp/npm-cache ${command}` : command;
+  const isolatedCommand = npmCache ? `mkdir -p /tmp/npm-cache && cp -R /npm-cache/. /tmp/npm-cache/ && npm_config_cache=/tmp/npm-cache ${command}` : command;
   const args = [
     "run", "--rm", "--pull=never", "--name", name,
     "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -293,12 +293,12 @@ export async function executeApprovedDependencyRepair({ files, proposal, rescan 
     const staged = await stageFiles(root, files);
     await verifyOriginalHashes(root, proposal);
     const original = await fs.readFile(path.join(root, "package.json"), "utf8");
-    await fs.mkdir(path.join(root, ".baseline"), { mode: 0o700 });
-    await fs.writeFile(path.join(root, ".baseline", "package.json"), original, "utf8");
+    const originalPackageFile = path.join(hostRoot, "original-package.json");
+    await fs.writeFile(originalPackageFile, original, "utf8");
     const change = await patchPackageJson(root, proposal);
     checks.push({ name: "isolated-workspace", status: "passed", mandatory: true, actualResult: `${staged.paths.length} files copied`, evidenceLocation: "repair-attempt.checks[isolated-workspace]", detail: `${staged.paths.length} files copied into a disposable workspace.` });
     checks.push({ name: "validated-dependency-patch", status: "passed", mandatory: true, actualResult: `${proposal.package} ${proposal.from_version} -> ${proposal.to_version}`, evidenceLocation: "repair-attempt.patch", detail: `${proposal.package} ${proposal.from_version} → ${proposal.to_version}.` });
-    const diff = await diffText(root);
+    const diff = await diffText(root, originalPackageFile);
     const status = await dockerSandboxStatus();
     if (status.state !== "ready") {
       checks.push({ name: "docker-verification", status: "blocked", mandatory: true, actualResult: status.message, evidenceLocation: "repair-attempt.checks[docker-verification]", detail: status.message });
@@ -308,7 +308,8 @@ export async function executeApprovedDependencyRepair({ files, proposal, rescan 
     for (const rel of staged.paths) await fs.chmod(path.join(root, ...rel.split("/")), 0o666).catch(() => {});
     let packageDocument = {};
     try { packageDocument = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")); } catch {}
-    const npmCache = typeof process.env.KAVACH_OFFLINE_NPM_CACHE === "string" ? process.env.KAVACH_OFFLINE_NPM_CACHE.trim() : "";
+    const configuredCache = typeof process.env.KAVACH_OFFLINE_NPM_CACHE === "string" ? process.env.KAVACH_OFFLINE_NPM_CACHE.trim() : "";
+    const npmCache = configuredCache ? path.resolve(configuredCache) : "";
     const dockerCheck = await runRepairContainer(root, status, typeof packageDocument.scripts?.build === "string" && packageDocument.scripts.build.trim().length > 0, npmCache);
     checks.push(...(dockerCheck.checks || []));
     if (dockerCheck.status !== "passed") return { status: "FAILED", patch: { ...change, diff }, checks, verification: { state: "failed", reason: dockerCheck.detail }, workspace: { sourceBytes: staged.bytes, files: staged.paths } };

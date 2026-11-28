@@ -15,12 +15,20 @@ test("CLI writes SARIF without a web server and distinguishes incomplete reviews
   try {
     await mkdir(project);
     await writeFile(path.join(project, "app.js"), "export function run(input) { return eval(input); }\n");
-    const first = spawnSync(process.execPath, [path.join(root, "kavach-cli.mjs"), "scan", project, "--sarif", sarifPath, "--fail-on", "confirmed"], { cwd: root, encoding: "utf8", timeout: 20000 });
+    const cliOptions = {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 20000,
+      // This test checks CLI/SARIF behavior; keep it independent of Semgrep's
+      // remote registry config, which may require network access.
+      env: { ...process.env, KAVACH_SEMGREP: "false" }
+    };
+    const first = spawnSync(process.execPath, [path.join(root, "kavach-cli.mjs"), "scan", project, "--sarif", sarifPath, "--fail-on", "confirmed"], cliOptions);
     assert.equal(first.status, 0, first.stderr);
     const sarif = JSON.parse(await readFile(sarifPath, "utf8"));
     assert.equal(sarif.version, "2.1.0");
     assert.equal(sarif.runs[0].results.length, 1);
-    const incomplete = spawnSync(process.execPath, [path.join(root, "kavach-cli.mjs"), "scan", project, "--require-complete"], { cwd: root, encoding: "utf8", timeout: 20000 });
+    const incomplete = spawnSync(process.execPath, [path.join(root, "kavach-cli.mjs"), "scan", project, "--require-complete"], cliOptions);
     assert.equal(incomplete.status, 3);
     assert.match(incomplete.stdout, /review: incomplete/i);
   } finally {
