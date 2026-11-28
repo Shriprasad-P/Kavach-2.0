@@ -76,3 +76,36 @@ export function sourceFindingForRepair(result, findingId) {
   };
 }
 
+
+// Findings produced by the Cloudflare six-phase security audit skill (result.audit.findings).
+// They are model-derived, so they map to an agent repair only; deterministic handlers never act on them.
+export function auditFindingForRepair(result, findingId) {
+  const wanted = String(findingId || "").trim();
+  if (!wanted) return null;
+  const records = Array.isArray(result?.audit?.findings) ? result.audit.findings : [];
+  const record = records.find(item => item?.fingerprint === wanted && item.verdict !== "rejected");
+  if (!record) return null;
+  const trace = Array.isArray(record.trace) ? record.trace : [];
+  const evidence = Array.isArray(record.evidence) ? record.evidence : [];
+  const sink = trace.find(step => step?.kind === "sink") || trace.at(-1) || evidence[0] || {};
+  const files = [...new Set(trace.map(step => step?.file).concat(evidence.map(item => item?.file)).filter(item => typeof item === "string" && item))];
+  return {
+    id: record.fingerprint,
+    fingerprint: record.fingerprint,
+    findingId: record.fingerprint,
+    origin: "cloudflare-audit",
+    title: record.title || "Cloudflare audit finding",
+    description: record.description || record.root_cause || record.claimed_root_cause || "",
+    root_cause: record.root_cause || record.claimed_root_cause || "",
+    remediation: record.remediation || null,
+    path: sink.file || files[0] || "",
+    line: Number(sink.line) || null,
+    files,
+    trace,
+    evidence,
+    verdict: record.verdict,
+    confirmed: record.verdict === "confirmed",
+    source: result.source || {},
+    scanId: result.id || ""
+  };
+}

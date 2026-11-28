@@ -16,6 +16,12 @@ test("ADK diagnostic identifies dependency, provider and model requirements", ()
   assert.equal(evaluateAdkConfiguration({ env: base, dependency, provider: "ollama", model: "" }).status, "CONFIGURATION_REQUIRED");
 });
 
+test("Gemini CLI readiness uses the CLI sign-in instead of requiring an API key", () => {
+  const result = evaluateAdkConfiguration({ env: base, dependency, provider: "gemini-cli", model: "gemini-2.5-flash" });
+  assert.equal(result.status, "READY");
+  assert.deepEqual(result.requirements, []);
+});
+
 test("ADK diagnostic never returns secret values", () => {
   const result = evaluateAdkConfiguration({ env: { ...base, GOOGLE_API_KEY: "secret-value" }, dependency, provider: "ollama", model: "local" });
   assert.equal(JSON.stringify(result).includes("secret-value"), false);

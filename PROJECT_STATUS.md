@@ -72,7 +72,19 @@ ADK bridge continuation:
 
 - Added an opt-in local ADK-compatible workflow boundary for detection analysis, validated attack paths and fix proposals.
 - The bridge carries the selected provider, model, finding, revision, evidence, trace and bounded file hashes; it never applies patches.
+- Agent fixes can now be applied through the approval pipeline (`agent-patch.mjs`, `executeApprovedAgentPatch`): the server keeps the agent's diff, validates it strictly against the snapshot, waits for the developer's approval, then verifies it in Docker with tests and a rescan. The original repository is never modified.
+- Agent fixes for Cloudflare audit findings are verified by a targeted re-run of the audit (`audit-recheck.mjs`, `reauditFixedFinding`) with the original provider and model. A live re-audit against a real model has not been run in this environment.
+- Fixed: the repair sandbox ran the Docker CLI with `HOME=/tmp`, which hid the active Docker Desktop context and made isolated repairs fail even when Docker was ready.
 - Cloud providers require explicit per-request consent and no provider fallback is performed.
-- `google.adk` is not installed in this environment, so live Google ADK runtime execution remains unverified.
+- `google-adk==2.15.0` is installed and imports in `.venv-adk-runtime`; this confirms the package only.
+- The current Node request path does not instantiate a Google ADK `Agent` or `Runner`; it calls the selected provider directly. No live Google ADK runtime call is claimed.
 
-ADK enablement roadmap: Phase 0 root-cause inspection, Phase 1 configuration detection, Phase 2 diagnostic recommendations, Phase 4 dashboard, Phase 5 request validation, and Phase 6 security tests are verified. Phase 3 is partially verified because configuration setup is documented but `.env` mutation remains intentionally manual. Phase 7 is partially verified: `google-adk==2.15.0` imported and a live call reached ADK, but execution was blocked by missing Google credentials.
+ADK enablement roadmap: Phase 0 root-cause inspection, Phase 1 configuration detection, Phase 2 diagnostic recommendations, Phase 4 dashboard, Phase 5 request validation, and Phase 6 security tests were previously reported verified. Phase 3 remains partially verified because configuration setup is documented but `.env` mutation remains intentionally manual. Phase 7 remains incomplete: the package import is verified, but the current request path does not run Google ADK and no live call was verified in this check.
+
+## Current verification — 2026-11-28
+
+- Node dependencies match the lockfile and `npm ls --depth=0` reports all five declared packages installed.
+- `google-adk==2.15.0` imports in the Python 3.14 project environment; `pip check` reports no broken requirements.
+- The full Node suite ran 125 tests: 122 passed and 3 Docker source-repair tests could not complete because Docker Engine was offline. The required `node:22-alpine` image is present locally.
+- The Python self-healing suite passed all 15 tests.
+- The ADK bridge/configuration tests passed. Their success covers Kavach's provider-call workflow, not Google ADK runtime execution.

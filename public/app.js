@@ -836,10 +836,30 @@ function renderRepairInline(job) {
   if (job.riskClass) html += '<p>Risk class: <strong>' + escapeHtml(job.riskClass) + '</strong></p>';
   if (Array.isArray(history) && history.length) html += '<p>Previous related attempts: ' + history.length + ' (current checks are still required).</p>';
   if (reasons.length) html += '<ul>' + reasons.map(reason => '<li>' + escapeHtml(reason) + '</li>').join("") + '</ul>';
-  if (proposal.to_version) {
-    html += '<p>Proposed upgrade: <code>' + escapeHtml(proposal.package) + ' ' + escapeHtml(proposal.from_version) + ' → ' + escapeHtml(proposal.to_version) + '</code></p>';
-    if (job.status === "AWAITING_APPROVAL") html += '<button type="button" class="button button-primary repair-approve" data-repair-approve="' + escapeHtml(job.id) + '">Apply fix in isolation</button><button type="button" class="button button-outline repair-reject" data-repair-reject="' + escapeHtml(job.id) + '">Reject</button>';
+  if (proposal.to_version) html += '<p>Proposed upgrade: <code>' + escapeHtml(proposal.package) + ' ' + escapeHtml(proposal.from_version) + ' → ' + escapeHtml(proposal.to_version) + '</code></p>';
+  if (proposal.handler === "adk-agent-patch") {
+    html += '<p><strong>Agent fix</strong> from ' + escapeHtml((proposal.agent?.provider || "agent") + " / " + (proposal.agent?.model || "model")) + ' for ' + escapeHtml((proposal.affected_files || []).join(", ")) + '</p>';
+    if (proposal.explanation) html += '<p>' + escapeHtml(proposal.explanation) + '</p>';
+    html += '<pre class="code-evidence adk-diff">' + escapeHtml(proposal.unified_diff || "") + '</pre>';
+  } else if (proposal.file && proposal.new_text) {
+    html += '<p>Proposed source change in <code>' + escapeHtml(proposal.file) + '</code></p>';
   }
+  if (proposal.reaudit) html += '<p>After the tests, Kavach re-runs the Cloudflare security audit on the fixed files with ' + escapeHtml(proposal.reaudit.provider + " / " + proposal.reaudit.model) + ' and checks that this issue is gone.' + (proposal.reaudit.cloud ? ' This sends the fixed files to that cloud provider, so cloud consent must be on.' : '') + ' This can take a few minutes.</p>';
+  else if (proposal.handler === "adk-agent-patch" && job.finding?.origin === "cloudflare-audit") html += '<p>The original review recorded no audit model, so the Cloudflare re-audit cannot run; the result will be partially verified.</p>';
+  if (job.status === "AWAITING_APPROVAL" && job.proposal) html += '<div class="repair-action-row"><button type="button" class="button button-primary repair-approve" data-repair-approve="' + escapeHtml(job.id) + '">Approve and apply in isolation</button><button type="button" class="button button-outline repair-reject" data-repair-reject="' + escapeHtml(job.id) + '">Reject</button></div>';
+  const latestAttempt = Array.isArray(job.attempts) && job.attempts.length ? job.attempts[0] : null;
+  if (latestAttempt && Array.isArray(latestAttempt.checks) && latestAttempt.checks.length) {
+    html += '<p><strong>Verification checks</strong></p><ul>' + latestAttempt.checks.map(check => '<li>' + escapeHtml(check.name) + ': <strong>' + escapeHtml(check.status) + '</strong>' + (check.status !== "passed" && check.detail ? ' — ' + escapeHtml(String(check.detail).slice(0, 300)) : '') + '</li>').join("") + '</ul>';
+  }
+  const attemptsUsed = Number(job.attempts?.length || 0);
+  const attemptLimit = Number(proposal.max_attempts || 3);
+  if (proposal.handler === "adk-agent-patch" && ["FAILED", "PARTIALLY_VERIFIED", "NEEDS_DEVELOPER_REVIEW"].includes(job.status)) {
+    html += attemptsUsed < attemptLimit
+      ? '<p>The agent will be told what failed and asked for a different fix (attempt ' + (attemptsUsed + 1) + ' of ' + attemptLimit + ').</p><div class="repair-action-row"><button type="button" class="button button-primary adk-propose-fix" data-adk-propose-fix="' + escapeHtml(job.findingId) + '">Ask the agent to try again</button></div>'
+      : '<p>The agent used all ' + attemptLimit + ' attempts for this finding. It now needs developer review.</p>';
+  }
+  if (job.status === "VERIFIED") html += '<p>The fix passed tests and the rescan in isolation. Apply the diff above to your repository through your normal workflow.</p>';
+  if (job.error && job.status !== "AWAITING_APPROVAL") html += '<p>' + escapeHtml(job.error) + '</p>';
   html += '</div>';
   container.innerHTML = html;
 }
@@ -852,10 +872,11 @@ function renderAdkWorkflow(findingId, workflow, action) {
     return;
   }
   const analysis = workflow.analysis || {};
+  const isAuditFinding = (currentResult?.audit?.findings || []).some(item => item.fingerprint === findingId);
   const pathCount = workflow.attackPath?.paths?.length || 0;
   let html = '<div class="repair-inline-card"><strong>ADK analysis complete</strong><p><strong>Provider/model:</strong> ' + escapeHtml(workflow.provider + " / " + workflow.model) + '</p><p>' + escapeHtml(analysis.explanation || "No explanation returned.") + '</p><p><strong>Validated attack paths:</strong> ' + pathCount + '</p>';
   if (workflow.fix) {
-    html += '<p><strong>Proposed files:</strong> ' + escapeHtml(workflow.fix.affected_files.join(", ")) + '</p><p><strong>Patch review:</strong></p><pre class="code-evidence adk-diff">' + escapeHtml(workflow.fix.unified_diff) + '</pre><p><strong>Tests:</strong> ' + escapeHtml(workflow.fix.tests.join(", ") || "Not specified") + '</p><button type="button" class="button button-primary adk-create-repair" data-adk-create-repair="' + escapeHtml(findingId) + '">Create approval-gated repair</button>';
+    html += '<p><strong>Proposed files:</strong> ' + escapeHtml(workflow.fix.affected_files.join(", ")) + '</p><p><strong>Patch review:</strong></p><pre class="code-evidence adk-diff">' + escapeHtml(workflow.fix.unified_diff) + '</pre><p><strong>Tests:</strong> ' + escapeHtml(workflow.fix.tests.join(", ") || "Not specified") + '</p><p><strong>Risks:</strong> ' + escapeHtml((workflow.fix.risks || []).join("; ") || "None stated") + '</p><p>“Use this agent fix” sends this exact diff for your approval. Nothing changes until you approve; Kavach then applies it to a disposable copy, runs the project tests in Docker and rescans for the finding. Your repository is never modified.</p><div class="repair-action-row"><button type="button" class="button button-primary adk-apply-fix" data-adk-apply-fix="' + escapeHtml(findingId) + '">Use this agent fix</button>' + (isAuditFinding ? '' : '<button type="button" class="button button-outline adk-create-repair" data-adk-create-repair="' + escapeHtml(findingId) + '">Use Kavach built-in repair instead</button>') + '</div>';
   } else {
     html += '<button type="button" class="button button-outline adk-propose-fix" data-adk-propose-fix="' + escapeHtml(findingId) + '">Propose fix with ADK</button>';
   }
@@ -869,17 +890,18 @@ async function runAdkAction(findingId, action, button) {
     if (container) container.innerHTML = '<div class="repair-inline-card error"><strong>ADK analysis is disabled</strong><p>Enable “Use ADK self-repair agents” in New review. Then open Settings → ADK configuration to see the exact bridge and provider requirement.</p></div>';
     return;
   }
-  if (button) { button.disabled = true; button.textContent = "Working…"; }
+  const originalLabel = button ? button.textContent : "";
+  if (button) { button.disabled = true; button.textContent = action === "analyze" ? "Analyzing…" : "Agent is writing a fix…"; }
   try {
     const response = await authorizedFetch("/api/runs/" + encodeURIComponent(currentResult.id) + "/repair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ findingId, adkAction: true, action, files: selectedFiles, provider: getProvider(), model: $("model-select").value || "", modelBase: $("model-base").value.trim(), cloudConsent: $("adk-cloud-consent")?.checked === true }) });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "The ADK workflow could not be started.");
+    if (!response.ok && !data.workflow) throw new Error(data.error || "The ADK workflow could not be started.");
     renderAdkWorkflow(findingId, data.workflow, action);
   } catch (error) {
     const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
     if (container) container.innerHTML = '<div class="repair-inline-card error"><strong>ADK workflow failed</strong><p>' + escapeHtml(error.message || "The ADK workflow failed.") + '</p></div>';
   } finally {
-    if (button) { button.disabled = false; button.textContent = action === "analyze" ? "Analyze with ADK" : "Propose fix with ADK"; }
+    if (button) { button.disabled = false; button.textContent = originalLabel; }
   }
 }
 
@@ -899,15 +921,33 @@ async function proposeRepair(findingId, button) {
   }
 }
 
-async function decideRepair(jobId, decision) {
+async function applyAgentFix(findingId, button) {
+  if (!currentResult?.id || !findingId) return;
+  if (button) { button.disabled = true; button.textContent = "Validating agent fix…"; }
   try {
-    const body = decision === "approve" ? { files: selectedFiles } : {};
+    const response = await authorizedFetch("/api/runs/" + encodeURIComponent(currentResult.id) + "/repair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ findingId, useAgentFix: true, files: selectedFiles }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "The agent fix could not be prepared.");
+    renderRepairInline(data.job);
+  } catch (error) {
+    const container = document.querySelector(`[data-repair-result="${CSS.escape(findingId)}"]`);
+    if (container) container.insertAdjacentHTML("beforeend", '<div class="repair-inline-card error">' + escapeHtml(error.message || "The agent fix failed.") + '</div>');
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Use this agent fix"; }
+  }
+}
+
+async function decideRepair(jobId, decision, button) {
+  if (button) { button.disabled = true; button.textContent = decision === "approve" ? "Applying, testing and re-auditing…" : "Rejecting…"; }
+  try {
+    const body = decision === "approve" ? { files: selectedFiles, cloudConsent: $("adk-cloud-consent")?.checked === true, modelBase: $("model-base")?.value.trim() || "" } : {};
     const response = await authorizedFetch("/api/repair-jobs/" + encodeURIComponent(jobId) + "/" + decision, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "The repair decision could not be saved.");
     renderRepairInline(data.job);
   } catch (error) {
     showError(error.message || "The repair decision could not be saved.");
+    if (button) { button.disabled = false; button.textContent = decision === "approve" ? "Approve and apply in isolation" : "Reject"; }
   }
 }
 
@@ -940,7 +980,8 @@ function renderReport(result) {
   const auditRecords = auditFindings.length ? auditFindings.map(item => {
     const trace = (item.trace || []).map(step => '<div class="audit-trace-row"><span>' + escapeHtml(step.kind) + '</span><strong>' + escapeHtml(step.file) + ':' + escapeHtml(step.line) + '</strong><small>' + escapeHtml(step.description) + '</small></div>').join("");
     const blockers = item.verdict === "needs_validation" ? '<div class="finding-detail"><p><strong>Why it is unresolved</strong></p><ul>' + (item.blockers || []).map(text => '<li>' + escapeHtml(text) + '</li>').join("") + '</ul><p><strong>Next safe check</strong></p><ul>' + Object.values(item.validation_plan || {}).map(text => '<li>' + escapeHtml(text) + '</li>').join("") + '</ul>' + triageControlMarkup(item.fingerprint, triageMap) + '</div>' : '<div class="finding-detail"><p><strong>Disposition</strong> ' + escapeHtml(item.reason || "Source review did not support this claim.") + '</p></div>';
-    return '<article class="finding-card audit-record"><div class="finding-top"><h3>' + escapeHtml(item.title) + '</h3></div><div class="finding-meta"><span>' + escapeHtml(item.fingerprint) + '</span><span class="state-chip" data-state-chip="' + escapeHtml(item.fingerprint) + '">' + escapeHtml((triageMap[item.fingerprint]?.status || item.verdict).replaceAll("_", " ")) + '</span></div><div class="audit-trace">' + trace + '</div>' + blockers + '</article>';
+    const agentRepair = item.verdict === "rejected" ? '' : '<div class="finding-detail"><div class="repair-action-row"><button type="button" class="button button-outline adk-analyze" data-adk-analyze="' + escapeHtml(item.fingerprint) + '">Analyze with ADK</button><button type="button" class="button button-primary adk-propose-fix" data-adk-propose-fix="' + escapeHtml(item.fingerprint) + '">Fix with agent</button></div><div class="repair-inline-result" data-repair-result="' + escapeHtml(item.fingerprint) + '"></div></div>';
+    return '<article class="finding-card audit-record"><div class="finding-top"><h3>' + escapeHtml(item.title) + '</h3></div><div class="finding-meta"><span>' + escapeHtml(item.fingerprint) + '</span><span class="state-chip" data-state-chip="' + escapeHtml(item.fingerprint) + '">' + escapeHtml((triageMap[item.fingerprint]?.status || item.verdict).replaceAll("_", " ")) + '</span></div><div class="audit-trace">' + trace + '</div>' + blockers + agentRepair + '</article>';
   }).join("") : '<div class="finding-empty">' + (audit ? "No structured candidates were retained by the independent review passes." : "The six-phase workflow did not produce audit artifacts.") + '</div>';
   const providerNames = { ollama: "Ollama", mlx: "Apple MLX", "apple-fm": "Apple Foundation Models", codex: "Codex CLI", "gemini-cli": "Gemini CLI" };
   const modelProviderName = providerNames[modelReview.provider] || providerNames[modelReview.selectedProvider] || "No model selected";
@@ -1466,8 +1507,10 @@ document.addEventListener("click", event => {
   if (adkPropose) { runAdkAction(adkPropose.dataset.adkProposeFix, "propose-fix", adkPropose); return; }
   const adkCreate = event.target.closest("[data-adk-create-repair]");
   if (adkCreate) { proposeRepair(adkCreate.dataset.adkCreateRepair, adkCreate); return; }
+  const adkApply = event.target.closest("[data-adk-apply-fix]");
+  if (adkApply) { applyAgentFix(adkApply.dataset.adkApplyFix, adkApply); return; }
   const repairApprove = event.target.closest("[data-repair-approve]");
-  if (repairApprove) { decideRepair(repairApprove.dataset.repairApprove, "approve"); return; }
+  if (repairApprove) { decideRepair(repairApprove.dataset.repairApprove, "approve", repairApprove); return; }
   const repairReject = event.target.closest("[data-repair-reject]");
   if (repairReject) { decideRepair(repairReject.dataset.repairReject, "reject"); return; }
 });

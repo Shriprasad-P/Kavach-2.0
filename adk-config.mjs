@@ -3,10 +3,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 
 const PINNED = "google-adk==2.15.0";
-const CLOUD_PROVIDERS = new Set(["codex", "gemini-cli"]);
 const PROVIDERS = new Set(["ollama", "mlx", "apple-fm", "codex", "gemini-cli"]);
-
-function configured(value) { return typeof value === "string" && value.trim().length > 0; }
 
 function checkPythonDependency(python = process.env.KAVACH_PYTHON || "python3") {
   return new Promise(resolve => {
@@ -31,7 +28,6 @@ export function evaluateAdkConfiguration({ env = process.env, dependency, provid
   else if (!dependency?.installed) { status = "DEPENDENCIES_MISSING"; requirements.push(`Install the pinned dependency ${PINNED} in the configured Python environment.`); }
   else if (!PROVIDERS.has(providerId)) { status = "CONFIGURATION_REQUIRED"; requirements.push("Select a supported provider."); }
   else if (!modelId) { status = "CONFIGURATION_REQUIRED"; requirements.push("Select a model; Kavach will not choose one silently."); }
-  else if (CLOUD_PROVIDERS.has(providerId) && !configured(env.GOOGLE_API_KEY) && providerId === "gemini-cli") { status = "PROVIDER_UNAVAILABLE"; requirements.push("Sign in to Gemini CLI or configure its existing provider credentials."); }
   return { status, featureEnabled, bridgeEnabled, dependency: { required: PINNED, installed: dependency?.installed === true, detail: dependency?.detail || "not checked" }, provider: providerId || null, model: modelId || null, requirements, restartRequired: !bridgeEnabled && featureEnabled, secretsRedacted: true };
 }
 

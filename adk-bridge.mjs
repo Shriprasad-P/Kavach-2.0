@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { applyUnifiedDiff, diffFromEdits } from "./agent-patch.mjs";
 
 const MAX_FILES = 24;
 const MAX_FILE_BYTES = 512 * 1024;
@@ -51,7 +52,7 @@ export function validateAdkInput(input) {
     normalizedFiles.push({ path, content, sha256: hash(content) });
   }
   if (errors.length) return { valid: false, errors };
-  return { valid: true, value: { provider, model, action, findingId, revision, evidence: input.evidence || {}, trace: Array.isArray(input.trace) ? input.trace.slice(0, 32) : [], files: normalizedFiles, cloudConsent: input.cloudConsent === true } };
+  return { valid: true, value: { provider, model, action, findingId, revision, evidence: input.evidence || {}, trace: Array.isArray(input.trace) ? input.trace.slice(0, 32) : [], files: normalizedFiles, cloudConsent: input.cloudConsent === true, priorFailure: text(input.priorFailure, 4000), priorDiff: text(input.priorDiff, 24000) } };
 }
 
 function parseAgentJson(raw, required, label) {
@@ -75,23 +76,44 @@ function validateAttackPath(raw, input) {
 }
 
 function validateFix(raw, input) {
-  const value = parseAgentJson(raw, ["explanation", "affected_files", "unified_diff", "tests", "risks"], "Fix Generation Agent");
-  if (!Array.isArray(value.affected_files) || typeof value.unified_diff !== "string" || !Array.isArray(value.tests) || !Array.isArray(value.risks)) throw new Error("Fix Generation Agent returned invalid fields.");
+  const value = parseAgentJson(raw, ["explanation"], "Fix Generation Agent");
+  const tests = Array.isArray(value.tests) ? value.tests : [];
+  const risks = Array.isArray(value.risks) ? value.risks : [];
+  let unifiedDiff;
+  let affectedFiles;
+  if (Array.isArray(value.edits) && value.edits.length) {
+    // Preferred format: exact find/replace edits; Kavach builds the diff.
+    const built = diffFromEdits(input.files, value.edits);
+    unifiedDiff = built.unified_diff;
+    affectedFiles = built.affected_files;
+  } else if (typeof value.unified_diff === "string" && value.unified_diff.trim()) {
+    unifiedDiff = value.unified_diff;
+    affectedFiles = (Array.isArray(value.affected_files) ? value.affected_files : []).map(item => safePath(item)).filter(Boolean);
+  } else {
+    throw new Error("Fix Generation Agent returned neither edits nor a unified diff.");
+  }
   const allowed = new Set(input.files.map(file => file.path));
-  const affectedFiles = value.affected_files.map(item => safePath(item)).filter(Boolean);
-  if (!affectedFiles.length || affectedFiles.some(item => !allowed.has(item))) throw new Error("The proposed patch targets a file outside the scanned snapshot.");
-  return { explanation: text(value.explanation, 1600), affected_files: affectedFiles, unified_diff: text(value.unified_diff, 24000), tests: value.tests.map(item => text(item, 320)).filter(Boolean).slice(0, 12), risks: value.risks.map(item => text(item, 320)).filter(Boolean).slice(0, 12), approval_required: true };
+  // The patch must apply cleanly to the exact snapshot the agent saw; otherwise the agent is asked again.
+  const changes = applyUnifiedDiff(input.files, unifiedDiff);
+  const touched = changes.map(change => change.path);
+  if (!affectedFiles.length) affectedFiles = touched;
+  if (touched.some(item => !allowed.has(item)) || touched.some(item => !affectedFiles.includes(item))) throw new Error("The proposed patch targets a file outside the scanned snapshot or one it did not declare.");
+  if (Buffer.byteLength(unifiedDiff, "utf8") > 24000) throw new Error("The proposed patch exceeds the bounded diff size.");
+  if (input.priorDiff && unifiedDiff.trim() === input.priorDiff.trim()) throw new Error("This is exactly the fix that already failed verification. Change the approach.");
+  return { explanation: text(value.explanation, 1600), affected_files: touched, unified_diff: unifiedDiff, tests: tests.map(item => text(item, 320)).filter(Boolean).slice(0, 12), risks: risks.map(item => text(item, 320)).filter(Boolean).slice(0, 12), approval_required: true };
 }
+
+const FIX_ATTEMPTS = 3;
 
 export async function runAdkWorkflow({ input, callModel, timeoutMs = 30_000 }) {
   const checked = validateAdkInput(input);
   if (!checked.valid) return { state: "blocked", errors: checked.errors };
   if (typeof callModel !== "function") return { state: "unavailable", error: "The selected provider is unavailable; no fallback provider was used." };
   const value = checked.value;
-  const call = async (agent, schema) => {
+  const call = async (agent, schema, feedback = "") => {
     let timer;
     try {
-      const result = await Promise.race([Promise.resolve().then(() => callModel({ agent, input: value })), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("The selected provider timed out.")), timeoutMs); })]);
+      const result = await Promise.race([Promise.resolve().then(() => callModel({ agent, input: value, ...(feedback ? { feedback } : {}) })), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("The selected provider timed out.")), timeoutMs); })]);
       if (Buffer.byteLength(JSON.stringify(result), "utf8") > MAX_RESPONSE_BYTES) throw new Error("The ADK agent response exceeded the bounded output limit.");
       return schema(result);
     } finally {
@@ -102,7 +124,21 @@ export async function runAdkWorkflow({ input, callModel, timeoutMs = 30_000 }) {
     const analysis = await call("detection-analysis", validateAnalysis);
     const attackPath = await call("attack-path", result => validateAttackPath(result, value));
     const output = { state: "completed", provider: value.provider, model: value.model, action: value.action, findingId: value.findingId, revision: value.revision, fileHashes: Object.fromEntries(value.files.map(file => [file.path, file.sha256])), analysis, attackPath };
-    if (value.action === "propose-fix") output.fix = await call("fix-generation", result => validateFix(result, value));
+    if (value.action === "propose-fix") {
+      // A fix that does not parse or apply is sent back to the agent with the exact reason, a bounded number of times.
+      const attempts = [];
+      for (let attempt = 1; attempt <= FIX_ATTEMPTS && !output.fix; attempt++) {
+        const feedback = attempts.length ? `Your previous fix was rejected: ${attempts.at(-1)} Return a corrected fix.` : value.priorFailure;
+        try { output.fix = await call("fix-generation", result => validateFix(result, value), feedback); }
+        catch (error) {
+          if (/timed out/i.test(String(error?.message))) throw error;
+          attempts.push(text(error?.message || "The fix was invalid.", 400));
+        }
+      }
+      if (!output.fix) throw new Error(`The Fix Generation Agent did not produce a patch that applies after ${FIX_ATTEMPTS} attempts. Last problem: ${attempts.at(-1)}`);
+      output.fix.attempts = attempts.length + 1;
+      output.fix.rejected_attempts = attempts;
+    }
     return output;
   } catch (error) {
     return { state: "failed", provider: value.provider, model: value.model, error: text(error?.message || "The ADK workflow failed.", 600) };

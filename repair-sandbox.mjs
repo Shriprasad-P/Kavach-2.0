@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { dockerSandboxStatus } from "./docker-sandbox.mjs";
+import { AGENT_PATCH_HANDLER, applyUnifiedDiff } from "./agent-patch.mjs";
 
 const MAX_BYTES = 92 * 1024 * 1024;
 const MAX_OUTPUT = 96 * 1024;
@@ -12,7 +13,11 @@ const MAX_SECONDS = 120;
 function env() {
   const paths = ["/Applications/Docker.app/Contents/Resources/bin", "/opt/homebrew/bin", "/usr/local/bin", ...(process.env.PATH || "").split(":"), "/usr/bin", "/bin"];
   const valid = [...new Set(paths.filter(item => item && (() => { try { accessSync(item, fsConstants.R_OK | fsConstants.X_OK); return true; } catch { return false; } })()))];
-  return { PATH: valid.join(":") || "/usr/bin:/bin", HOME: "/tmp", TMPDIR: "/tmp", USER: "kavach" };
+  // Host-side Docker CLI environment only (containers get their own fixed env). HOME must be the real one so the
+  // CLI can read ~/.docker and reach the active context (e.g. Docker Desktop's ~/.docker/run/docker.sock).
+  const hostEnv = { PATH: valid.join(":") || "/usr/bin:/bin", HOME: process.env.HOME || os.homedir(), TMPDIR: process.env.TMPDIR || os.tmpdir(), USER: process.env.USER || "kavach" };
+  for (const key of ["DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"]) if (process.env[key]) hostEnv[key] = process.env[key];
+  return hostEnv;
 }
 
 function safeRelative(value) {
@@ -49,7 +54,7 @@ function run(command, args, { cwd, timeoutMs = MAX_SECONDS * 1000 } = {}) {
   });
 }
 
-async function stageFiles(root, files) {
+async function stageFiles(root, files, { requireManifest = true } = {}) {
   if (!Array.isArray(files) || !files.length) throw new Error("Approval requires the source snapshot again; the original repository is never read or modified by the repair worker.");
   let bytes = 0;
   const seen = new Set();
@@ -64,7 +69,7 @@ async function stageFiles(root, files) {
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.writeFile(destination, item.content, { encoding: "utf8", flag: "wx", mode: 0o666 });
   }
-  if (!seen.has("package.json")) throw new Error("The isolated repair snapshot must include package.json for the npm dependency handler.");
+  if (requireManifest && !seen.has("package.json")) throw new Error("The isolated repair snapshot must include package.json for the npm dependency handler.");
   return { bytes, paths: [...seen].sort() };
 }
 
@@ -215,6 +220,63 @@ export async function executeApprovedSourceRepair({ files, proposal, rescan = as
     checks.push({ name: "repository-integrity", status: "passed", mandatory: true, actualResult: "original repository was not mounted", evidenceLocation: "repair-attempt.workspace", detail: "The repair operated only on a disposable staged workspace." });
     const mandatoryPassed = checks.filter(item => item.mandatory).every(item => item.status === "passed");
     return { status: mandatoryPassed ? "VERIFIED" : "PARTIALLY_VERIFIED", patch: change, checks, verification, verificationEvidence: { mandatoryChecks: checks.filter(item => item.mandatory).map(item => item.name), recordedAt: new Date().toISOString() }, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
+  } finally {
+    await fs.rm(hostRoot, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export async function executeApprovedAgentPatch({ files, proposal, rescan = async () => ({ state: "verified", message: "Source rescan completed." }) }) {
+  const hostRoot = await fs.mkdtemp(path.join(os.tmpdir(), "kavach-agent-repair-"));
+  const root = path.join(hostRoot, "workspace");
+  await fs.mkdir(root, { mode: 0o700 });
+  const checks = [];
+  try {
+    if (proposal?.risk_class === "BLOCKED" || proposal?.handler !== AGENT_PATCH_HANDLER) throw new Error("The agent patch proposal is blocked or unsupported.");
+    const staged = await stageFiles(root, files, { requireManifest: false });
+    await verifyOriginalHashes(root, proposal);
+    const current = [];
+    for (const rel of proposal.affected_files || []) {
+      const safe = safeRelative(rel);
+      if (!safe) throw new Error("The agent patch targets an unsafe path.");
+      current.push({ path: safe, content: await fs.readFile(path.join(root, ...safe.split("/")), "utf8") });
+    }
+    const changes = applyUnifiedDiff(current, proposal.unified_diff);
+    for (const change of changes) await fs.writeFile(path.join(root, ...change.path.split("/")), change.to, "utf8");
+    const patch = { files: changes.map(change => change.path), diff: proposal.unified_diff };
+    checks.push({ name: "isolated-workspace", status: "passed", mandatory: true, actualResult: `${staged.paths.length} files copied`, evidenceLocation: "repair-attempt.checks[isolated-workspace]", detail: `${staged.paths.length} files copied into a disposable workspace.` });
+    checks.push({ name: "agent-patch-applied", status: "passed", mandatory: true, actualResult: `patched ${patch.files.join(", ")}`, evidenceLocation: "repair-attempt.patch", detail: `The approved agent diff applied cleanly to ${patch.files.join(", ")}.` });
+    await fs.chmod(root, 0o755);
+    for (const rel of staged.paths) {
+      const parts = rel.split("/");
+      let parent = root;
+      for (const part of parts.slice(0, -1)) { parent = path.join(parent, part); await fs.chmod(parent, 0o755); }
+      await fs.chmod(path.join(root, ...parts), 0o644);
+    }
+    let manifest = null;
+    try { manifest = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")); } catch {}
+    const hasTests = typeof manifest?.scripts?.test === "string" && manifest.scripts.test.trim() && !/no test specified/i.test(manifest.scripts.test);
+    if (hasTests) {
+      const status = await dockerSandboxStatus();
+      if (status.state !== "ready") {
+        checks.push({ name: "source-project-tests", status: "blocked", mandatory: true, actualResult: status.message, evidenceLocation: "repair-attempt.checks[source-project-tests]", detail: status.message });
+        return { status: "NEEDS_DEVELOPER_REVIEW", patch, checks, verification: { state: "incomplete", reason: status.message }, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
+      }
+      const testCheck = await runSourceRepairTests(root, status);
+      checks.push({ ...testCheck, mandatory: true, actualResult: testCheck.status, evidenceLocation: "repair-attempt.checks[source-project-tests]" });
+      if (testCheck.status !== "passed") return { status: "FAILED", patch, checks, verification: { state: "failed", reason: testCheck.detail }, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
+    } else {
+      const reason = "The project declares no npm test script, so the fix could not be exercised by tests.";
+      checks.push({ name: "source-project-tests", status: "not-available", mandatory: true, actualResult: "no test script", evidenceLocation: "repair-attempt.checks[source-project-tests]", detail: reason });
+    }
+    const verification = await rescan(root);
+    const rescanStatus = verification.state === "verified" ? "passed" : verification.state === "incomplete" ? "incomplete" : "failed";
+    checks.push({ name: "security-rescan", status: rescanStatus, mandatory: true, actualResult: verification.state, evidenceLocation: "repair-attempt.verification", detail: verification.message });
+    checks.push({ name: "original-finding-resolved", status: rescanStatus, mandatory: true, actualResult: verification.state, evidenceLocation: "repair-attempt.verification", detail: verification.message });
+    checks.push({ name: "repository-integrity", status: "passed", mandatory: true, actualResult: "original repository was not mounted", evidenceLocation: "repair-attempt.workspace", detail: "The repair operated only on a disposable staged workspace." });
+    const mandatoryPassed = checks.filter(item => item.mandatory).every(item => item.status === "passed");
+    const finalStatus = mandatoryPassed ? "VERIFIED" : verification.state === "failed" || verification.state === "unresolved" ? "FAILED" : "PARTIALLY_VERIFIED";
+    const reason = finalStatus === "VERIFIED" ? "" : checks.filter(item => item.mandatory && item.status !== "passed").map(item => item.detail).join(" ");
+    return { status: finalStatus, patch, checks, verification: reason ? { ...verification, reason } : verification, workspace: { sourceBytes: staged.bytes, files: staged.paths } };
   } finally {
     await fs.rm(hostRoot, { recursive: true, force: true }).catch(() => {});
   }

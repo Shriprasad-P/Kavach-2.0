@@ -23,5 +23,6 @@ build_kavach_doc.py
 a11y_complete*.json
 
 # Local Python and test caches
+.venv*/
 __pycache__/
 *.py[cod]

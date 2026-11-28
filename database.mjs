@@ -211,7 +211,9 @@ export async function updateScanTriage(userUid, runId, findingId, triageEntry) {
   return triage;
 }
 
-export async function createRepairJob(userUid, input) {
+const INACTIVE_REPAIR_STATUSES = new Set(["NOT_ELIGIBLE", "NEEDS_DEVELOPER_REVIEW", "FAILED", "PARTIALLY_VERIFIED"]);
+
+export async function createRepairJob(userUid, input, { replaceInactive = false } = {}) {
   const client = getPool();
   if (!client) throw new Error("PostgreSQL is not configured.");
   const duplicate = await client.query(
@@ -220,7 +222,20 @@ export async function createRepairJob(userUid, input) {
      ORDER BY created_at DESC LIMIT 1`,
     [userUid, input.scanRunId, input.findingId]
   );
-  if (duplicate.rows[0]) return { duplicate: true, ...duplicate.rows[0] };
+  const existing = duplicate.rows[0];
+  if (existing && replaceInactive && INACTIVE_REPAIR_STATUSES.has(existing.status)) {
+    // A new proposal (e.g. an agent fix) replaces a finished, unsuccessful one. The attempt counter is kept, so the
+    // per-finding attempt limit still applies; earlier attempts stay in fieldnote_repair_attempts.
+    await client.query(
+      `UPDATE fieldnote_repair_jobs SET status = $3, finding = $4::jsonb, eligibility = $5::jsonb, proposal = $6::jsonb, source_ref = $7::jsonb,
+         risk_class = $8, approved_by = '', approved_at = NULL, completed_at = NULL, error_message = '', report_markdown = '',
+         verification_evidence = '{}'::jsonb, updated_at = NOW()
+       WHERE user_uid = $1 AND id = $2`,
+      [userUid, existing.id, String(input.status || "INTAKED"), JSON.stringify(input.finding || {}), JSON.stringify(input.eligibility || {}), JSON.stringify(input.proposal || null), JSON.stringify(input.source || {}), String(input.riskClass || input.proposal?.risk_class || "BLOCKED")]
+    );
+    return { duplicate: false, replaced: true, id: existing.id, status: input.status || "INTAKED" };
+  }
+  if (existing) return { duplicate: true, ...existing };
   const id = input.id;
   await client.query(
     `INSERT INTO fieldnote_repair_jobs
@@ -236,6 +251,16 @@ export async function getRepairJob(userUid, jobId) {
   const client = getPool();
   if (!client) throw new Error("PostgreSQL is not configured.");
   const result = await client.query("SELECT * FROM fieldnote_repair_jobs WHERE user_uid = $1 AND id = $2", [userUid, jobId]);
+  return result.rows[0] || null;
+}
+
+export async function findRepairJobForFinding(userUid, scanRunId, findingId) {
+  const client = getPool();
+  if (!client) throw new Error("PostgreSQL is not configured.");
+  const result = await client.query(
+    "SELECT * FROM fieldnote_repair_jobs WHERE user_uid = $1 AND scan_run_id = $2 AND finding_id = $3 ORDER BY created_at DESC LIMIT 1",
+    [userUid, scanRunId, String(findingId || "").slice(0, 240)]
+  );
   return result.rows[0] || null;
 }
 

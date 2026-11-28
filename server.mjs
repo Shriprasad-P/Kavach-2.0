@@ -8,10 +8,12 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { runCloudflareWorkflow, codexStrictOutputSchema } from "./audit-workflow.mjs";
 import { firebaseClientConfig, verifyFirebaseIdToken } from "./firebase-auth.mjs";
-import { claimRepairJob, createRepairAttempt, createRepairJob, createRepairNotification, deleteScanRun, getRepairJob, getScanRun, initializePostgres, listDashboardFindings, listPriorScanRuns, listRepairAttempts, listRepairJobs, listRepairKnowledge, listRepairNotifications, listScanRuns, postgresStatus, repairMetrics, saveScanRun, updateRepairJob, updateScanTriage } from "./database.mjs";
+import { claimRepairJob, createRepairAttempt, createRepairJob, createRepairNotification, deleteScanRun, findRepairJobForFinding, getRepairJob, getScanRun, initializePostgres, listDashboardFindings, listPriorScanRuns, listRepairAttempts, listRepairJobs, listRepairKnowledge, listRepairNotifications, listScanRuns, postgresStatus, repairMetrics, saveScanRun, updateRepairJob, updateScanTriage } from "./database.mjs";
 import { dockerSandboxStatus, runDockerCandidateProbe, runDockerNodeTests } from "./docker-sandbox.mjs";
-import { findingForRepair, repairJobId, runSelfHealingPython, sourceFindingForRepair } from "./self-healing.mjs";
-import { executeApprovedDependencyRepair, executeApprovedSourceRepair } from "./repair-sandbox.mjs";
+import { auditFindingForRepair, findingForRepair, repairJobId, runSelfHealingPython, sourceFindingForRepair } from "./self-healing.mjs";
+import { executeApprovedAgentPatch, executeApprovedDependencyRepair, executeApprovedSourceRepair } from "./repair-sandbox.mjs";
+import { AGENT_PATCH_HANDLER, agentEvidenceFiles, buildAgentPatchProposal, priorFailureFeedback, sameSourceFinding } from "./agent-patch.mjs";
+import { evaluateReaudit, reauditModel, reauditScope } from "./audit-recheck.mjs";
 import { readFeatureFlags } from "./feature-flags.mjs";
 import { analyzeJavaScriptFiles } from "./advanced-detection.mjs";
 import { validateFindingCollection } from "./normalized-finding.mjs";
@@ -230,6 +232,8 @@ async function askRepairExplainer(payload, finding, proposal) {
 }
 
 export { askRepairExplainer, parseModelJson };
+// Exported for live verification scripts and tests; these do not touch PostgreSQL.
+export { adkModelCaller, reauditFixedFinding };
 
 function validateUploadedFiles(input, preSkipped = {}, subpaths = []) {
   if (!Array.isArray(input) || input.length === 0) throw new Error("Choose a project folder with readable files first.");
@@ -2031,6 +2035,10 @@ export async function scanProject(options = {}) {
     forceReauditPaths: Array.isArray(options.forceReauditPaths) ? options.forceReauditPaths : []
   };
 
+  if (options.signal) {
+    if (options.signal.aborted) job.abortController.abort();
+    else options.signal.addEventListener("abort", () => job.abortController.abort(), { once: true });
+  }
   if (!isGit) {
     const project = await collectLocalDirectory(target, job);
     payload.files = project.files;
@@ -2068,6 +2076,30 @@ function repairView(job, attempts = []) {
     source: job.source_ref, report: job.report_markdown, error: job.error_message || "", attempts,
     createdAt: job.created_at, updatedAt: job.updated_at, approvedAt: job.approved_at, completedAt: job.completed_at
   };
+}
+
+const REAUDIT_TIMEOUT_MS = 8 * 60 * 1000;
+
+// Re-run the Cloudflare security audit skill on the fixed workspace, scoped to the finding's files, with the model
+// that originally reported it, and check whether the same issue is still reported.
+async function reauditFixedFinding(root, job, payload) {
+  const original = job.finding || {};
+  const target = job.proposal?.reaudit;
+  if (!target) return { state: "incomplete", message: "The original review recorded no audit model, so the Cloudflare audit could not be re-run. Run the review again to confirm the fix." };
+  if (target.cloud && payload.cloudConsent !== true) return { state: "incomplete", message: `Re-auditing with ${target.provider} sends the fixed files to a cloud provider. Enable cloud consent and approve again, or run the review again yourself.` };
+  const scope = reauditScope(original, job.proposal?.affected_files || []);
+  try {
+    const reaudited = await scanProject({
+      target: root, label: (job.repository_name || "Project") + " fix re-audit",
+      provider: target.provider, model: target.model, modelBase: String(payload.modelBase || ""),
+      scope: scope.join(","), profile: "quick", osv: false, dockerTests: false, priorRuns: [],
+      signal: AbortSignal.timeout(REAUDIT_TIMEOUT_MS)
+    });
+    const outcome = evaluateReaudit(original, reaudited.audit);
+    return { ...outcome, reaudit: { provider: target.provider, model: target.model, scope, runStatus: reaudited.audit?.run_status || "unavailable" }, scanId: reaudited.id, summary: reaudited.summary };
+  } catch (error) {
+    return { state: "incomplete", message: "The Cloudflare re-audit did not finish: " + cleanText(error.message || "unknown error") };
+  }
 }
 
 async function notifyRepair(userUid, jobId, kind, message) {
@@ -2132,23 +2164,91 @@ async function prepareRepairJob(user, runId, payload) {
   return { job: repairView(saved, []) };
 }
 
+function adkModelCaller(payload) {
+  return async ({ agent, input, feedback = "" }) => {
+    const schema = agent === "detection-analysis" ? "{explanation,severity,confidence,uncertainties}" : agent === "attack-path" ? "{validated,paths,uncertainties}" : '{"explanation":"...","edits":[{"file":"repo/path","find":"exact existing text","replace":"new text"}],"tests":["..."],"risks":["..."]}. Each edit changes one place: "find" must be copied character-for-character from that file (including indentation) and appear exactly once; "replace" is the full replacement text. Only edit files from the snapshot. Do not return a diff.';
+    const prompt = `${ADK_SYSTEM}\nAgent: ${agent}\nReturn exactly this JSON shape: ${schema}\n${feedback ? feedback + "\n" : ""}Validated finding and minimum snapshot:\n${JSON.stringify({ finding: input.evidence, trace: input.trace, files: input.files.map(file => ({ path: file.path, content: file.content })) })}`;
+    if (["ollama", "mlx", "apple-fm"].includes(input.provider)) return askLocalModel(input.provider, normalizeLocalBase(payload.modelBase, input.provider), input.model, prompt, ADK_SYSTEM, 1800);
+    return askCliModel(input.provider, input.model, prompt, ADK_SYSTEM);
+  };
+}
+
 async function prepareAdkWorkflow(user, runId, payload) {
   if (!FEATURE_FLAGS.adkBridge) return { error: { code: 503, message: "The local ADK bridge is disabled. Enable KAVACH_ADK_BRIDGE for this controlled feature." } };
   const row = await getScanRun(user.uid, runId);
   if (!row) return { error: { code: 404, message: "This saved review is not available to this account." } };
   const result = row.full_result && row.full_result.source ? row.full_result : { id: row.id, source: { revision: row.source_ref }, cveFindings: row.cve_findings, sourceFindings: row.source_findings };
-  const finding = findingForRepair(result, payload.findingId) || sourceFindingForRepair(result, payload.findingId);
+  const finding = findingForRepair(result, payload.findingId) || sourceFindingForRepair(result, payload.findingId) || auditFindingForRepair(result, payload.findingId);
   if (!finding) return { error: { code: 404, message: "The requested finding is not present in this saved review." } };
-  const files = Array.isArray(payload.files) ? payload.files.filter(item => typeof item?.path === "string" && typeof item?.content === "string").slice(0, 24) : [];
+  const files = agentEvidenceFiles(finding, payload.files);
+  if (!files.length) return { error: { code: 422, message: "The files for this finding are not in the current project selection. Select the same project folder again, then retry." } };
   const action = payload.action === "propose-fix" ? "propose-fix" : "analyze";
-  const workflowInput = { provider: payload.provider, model: payload.model, action, findingId: finding.findingId, revision: result.source?.revision || row.source_ref || "saved-review", cloudConsent: payload.cloudConsent === true, evidence: finding, trace: finding.attackPaths || finding.dependencyChains || [], files };
-  const callModel = async ({ agent, input }) => {
-    const schema = agent === "detection-analysis" ? "{explanation,severity,confidence,uncertainties}" : agent === "attack-path" ? "{validated,paths,uncertainties}" : "{explanation,affected_files,unified_diff,tests,risks}";
-    const prompt = `${ADK_SYSTEM}\nAgent: ${agent}\nReturn exactly this JSON shape: ${schema}\nValidated finding and minimum snapshot:\n${JSON.stringify({ finding: input.evidence, trace: input.trace, files: input.files.map(file => ({ path: file.path, content: file.content })) })}`;
-    if (["ollama", "mlx", "apple-fm"].includes(input.provider)) return askLocalModel(input.provider, normalizeLocalBase(payload.modelBase, input.provider), input.model, prompt, ADK_SYSTEM, 1800);
-    return askCliModel(input.provider, input.model, prompt, ADK_SYSTEM);
-  };
-  return { workflow: await runAdkWorkflow({ input: workflowInput, callModel }) };
+  let priorFailure = "";
+  let priorDiff = "";
+  if (action === "propose-fix") {
+    try {
+      const previous = await findRepairJobForFinding(user.uid, runId, finding.findingId);
+      if (previous) priorFailure = priorFailureFeedback(previous, await listRepairAttempts(user.uid, previous.id) || []);
+      if (priorFailure) priorDiff = String(previous.proposal?.unified_diff || "");
+    } catch (error) { console.warn(`Previous repair attempt could not be loaded: ${cleanText(error.message || "unknown error")}`); }
+  }
+  const workflowInput = { provider: payload.provider, model: payload.model, action, findingId: finding.findingId, revision: result.source?.revision || row.source_ref || "saved-review", cloudConsent: payload.cloudConsent === true, evidence: finding, trace: finding.trace || finding.attackPaths || finding.dependencyChains || [], files, priorFailure, priorDiff };
+  const callModel = adkModelCaller(payload);
+  const workflow = await runAdkWorkflow({ input: workflowInput, callModel, timeoutMs: ["ollama", "mlx", "apple-fm"].includes(payload.provider) ? 180_000 : 120_000 });
+  if (workflow?.state === "completed" && workflow.fix) rememberAgentFix(user.uid, runId, finding.findingId, workflow);
+  return { workflow };
+}
+
+// Agent fixes are kept server-side so the patch a developer approves is exactly the one the agent produced.
+const AGENT_FIX_TTL_MS = 60 * 60 * 1000;
+const agentFixes = new Map();
+function agentFixKey(uid, runId, findingId) { return `${uid}:${runId}:${findingId}`; }
+function rememberAgentFix(uid, runId, findingId, workflow) {
+  const now = Date.now();
+  for (const [key, value] of agentFixes) if (value.expiresAt < now) agentFixes.delete(key);
+  if (agentFixes.size > 500) agentFixes.delete(agentFixes.keys().next().value);
+  agentFixes.set(agentFixKey(uid, runId, findingId), { workflow, expiresAt: now + AGENT_FIX_TTL_MS });
+}
+function recallAgentFix(uid, runId, findingId) {
+  const entry = agentFixes.get(agentFixKey(uid, runId, findingId));
+  if (!entry || entry.expiresAt < Date.now()) return null;
+  return entry.workflow;
+}
+
+async function prepareAgentRepairJob(user, runId, payload) {
+  const row = await getScanRun(user.uid, runId);
+  if (!row) return { error: { code: 404, message: "This saved review is not available to this account." } };
+  const result = row.full_result && row.full_result.source ? row.full_result : { id: row.id, source: { kind: row.source_kind, label: row.project_name, url: row.source_url, revision: row.source_ref }, cveFindings: row.cve_findings, sourceFindings: row.source_findings };
+  if (findingForRepair(result, payload.findingId)) return { error: { code: 422, message: "Dependency advisories are fixed by upgrading the package. Use “Propose safe repair” for this finding; agent code patches cannot change manifests." } };
+  const finding = sourceFindingForRepair(result, payload.findingId) || auditFindingForRepair(result, payload.findingId);
+  if (!finding) return { error: { code: 404, message: "The requested finding is not present in this saved review." } };
+  const workflow = recallAgentFix(user.uid, runId, finding.findingId);
+  if (!workflow?.fix) return { error: { code: 409, message: "No agent fix is available for this finding. Run “Propose fix with ADK” again, then apply it within an hour." } };
+  const files = Array.isArray(payload.files) ? payload.files.filter(item => typeof item?.path === "string" && typeof item?.content === "string").slice(0, 8000) : [];
+  let proposal;
+  let reasons = [];
+  try {
+    proposal = buildAgentPatchProposal({ fix: workflow.fix, files, workflow });
+    if (finding.origin === "cloudflare-audit") proposal.reaudit = reauditModel(result);
+    const changedSinceAgent = proposal.affected_files.filter(rel => workflow.fileHashes?.[rel] && workflow.fileHashes[rel] !== proposal.expected_original_hashes[rel]);
+    if (changedSinceAgent.length) throw new Error(`These files changed after the agent read them: ${changedSinceAgent.join(", ")}. Run the agent again.`);
+  } catch (error) {
+    proposal = null;
+    reasons = [cleanText(error.message || "The agent patch could not be validated.")];
+  }
+  const status = proposal ? "AWAITING_APPROVAL" : "NOT_ELIGIBLE";
+  const eligibility = { eligible: Boolean(proposal), status, source: "adk-agent", reasons, risk_class: proposal ? "HIGH RISK" : "BLOCKED" };
+  const job = { id: repairJobId(), scanRunId: runId, findingId: finding.findingId, repositoryName: result.source?.label || "Project review", status, finding, eligibility, proposal, source: result.source || {}, riskClass: eligibility.risk_class };
+  const created = await createRepairJob(user.uid, job, { replaceInactive: true });
+  if (created.duplicate) return { error: { code: 409, message: `A repair for this finding is already ${created.status}. Approve or reject it before applying the agent fix.` } };
+  job.id = created.id;
+  const reportResult = await runSelfHealingPython("report", {
+    job: { ...job, report_id: job.id }, status,
+    next_step: proposal ? "Review the agent diff, then approve it so Kavach applies it in an isolated workspace, runs the project tests and rescans." : "The agent patch did not apply cleanly to the scanned snapshot; rerun the agent or fix the finding manually."
+  }).catch(() => ({ report: "" }));
+  const saved = await updateRepairJob(user.uid, job.id, { reportMarkdown: reportResult.report || "", errorMessage: reasons.join(" ") });
+  await notifyRepair(user.uid, job.id, proposal ? "approval-required" : "not-eligible", proposal ? "An agent-generated fix is waiting for your approval." : "The agent-generated fix could not be validated against the scanned source.");
+  return { job: repairView(saved, []) };
 }
 
 async function handleApi(req, res, url) {
@@ -2244,6 +2344,11 @@ async function handleApi(req, res, url) {
     try { payload = await readJson(req, MAX_REQUEST_BYTES); } catch (error) { return fail(res, 400, error.message); }
     if (!payload?.findingId || String(payload.findingId).length > 240) return fail(res, 400, "Specify the exact OSV finding ID to repair.");
     try {
+      if (payload.useAgentFix) {
+        const preparedAgent = await prepareAgentRepairJob(user, runRepairMatch[1], payload);
+        if (preparedAgent.error) return fail(res, preparedAgent.error.code, preparedAgent.error.message);
+        return sendJson(res, 202, preparedAgent);
+      }
       if (payload.adkAction) {
         const preparedAdk = await prepareAdkWorkflow(user, runRepairMatch[1], payload);
         if (preparedAdk.error) return fail(res, preparedAdk.error.code, preparedAdk.error.message);
@@ -2278,18 +2383,21 @@ async function handleApi(req, res, url) {
       await updateRepairJob(user.uid, job.id, { status: "APPLYING" });
       let execution;
       try {
-        const executeRepair = job.proposal?.handler === "javascript-command-injection" ? executeApprovedSourceRepair : executeApprovedDependencyRepair;
+        const handler = job.proposal?.handler;
+        const isSourceRepair = handler === "javascript-command-injection" || handler === AGENT_PATCH_HANDLER;
+        const executeRepair = handler === AGENT_PATCH_HANDLER ? executeApprovedAgentPatch : handler === "javascript-command-injection" ? executeApprovedSourceRepair : executeApprovedDependencyRepair;
         execution = await executeRepair({
           files: payload.files,
           proposal: job.proposal,
           rescan: async root => {
             try {
-              const rescanned = await scanProject({ target: root, label: job.repository_name + " repair verification", osv: true, dockerTests: false });
               const original = job.finding || {};
-              const remaining = job.proposal?.handler === "javascript-command-injection"
-                ? (rescanned.sourceFindings || []).some(item => item.id === original.id || item.fingerprint === original.fingerprint)
+              if (original.origin === "cloudflare-audit") return await reauditFixedFinding(root, job, payload);
+              const rescanned = await scanProject({ target: root, label: job.repository_name + " repair verification", osv: true, dockerTests: false });
+              const remaining = isSourceRepair
+                ? (rescanned.sourceFindings || []).some(item => sameSourceFinding(item, original))
                 : (rescanned.cveFindings || []).some(item => (item.id === original.id || item.advisoryId === original.advisoryId) && item.package === original.package && item.version !== original.version);
-              if (job.proposal?.handler !== "javascript-command-injection" && rescanned.cveLookup?.state !== "complete") return { state: "incomplete", message: rescanned.cveLookup?.message || "The OSV rescan did not complete." };
+              if (!isSourceRepair && rescanned.cveLookup?.state !== "complete") return { state: "incomplete", message: rescanned.cveLookup?.message || "The OSV rescan did not complete." };
               return { state: remaining ? "unresolved" : "verified", message: remaining ? "The original advisory still matches the repaired dependency." : "The OSV rescan completed without the original advisory match.", scanId: rescanned.id, summary: rescanned.summary };
             } catch (error) { return { state: "incomplete", message: cleanText(error.message || "The repaired workspace could not be rescanned.") }; }
           }
